@@ -10,6 +10,7 @@ import com.fconline.domain.match.gateway.NexonMatchData;
 import com.fconline.domain.match.gateway.NexonMatchGateway;
 import com.fconline.domain.match.vo.MatchType;
 import com.fconline.domain.season.Season;
+import com.fconline.domain.season.SeasonKind;
 import com.fconline.domain.season.repository.SeasonRepository;
 import com.fconline.domain.shared.KstZone;
 import com.fconline.domain.shared.exception.NexonApiException;
@@ -118,7 +119,10 @@ public class MatchSyncFacade {
             return;
         }
 
-        log.info("스트릭 재계산 시작: 대상 {}명 (matchType={}, seasonId={})", targets.size(), matchType, currentSeason.getId());
+        Season allSeason = seasonRepository.findFirstByKind(SeasonKind.ALL).orElse(null);
+
+        log.info("스트릭 재계산 시작: 대상 {}명 (matchType={}, seasonId={}, 전체 seasonId={})", targets.size(), matchType,
+                currentSeason.getId(), allSeason == null ? null : allSeason.getId());
 
         for (int i = 0; i < targets.size(); i++) {
             TrackedUser user = targets.get(i);
@@ -135,6 +139,13 @@ public class MatchSyncFacade {
             for (String opponentOuid : opponents) {
                 streakDomainService.recalculate(user.getOuid(), opponentOuid, matchType, currentSeason.getId(),
                         currentSeason.startInstant(), currentSeason.endInstantExclusiveOrNull());
+                // "전체"(V32) 스트릭도 같이 갱신한다 — 새 경기는 항상 진행 중인 시즌 안에서만 생기므로
+                // 이번 시즌 상대들만 다시 계산하면 충분하다(전 기간 상대 전부를 돌 필요 없음).
+                // 진행 중인 시즌이 프리시즌이어도 baseWhere가 프리시즌 경기를 빼므로 전체 값은 그대로 맞다.
+                if (allSeason != null) {
+                    streakDomainService.recalculate(user.getOuid(), opponentOuid, matchType, allSeason.getId(),
+                            allSeason.startInstant(), allSeason.endInstantExclusiveOrNull());
+                }
             }
         }
     }

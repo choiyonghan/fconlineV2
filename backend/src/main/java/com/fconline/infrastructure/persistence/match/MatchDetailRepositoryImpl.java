@@ -24,6 +24,8 @@ import com.fconline.domain.match.vo.MatchResult;
 import com.fconline.domain.match.vo.MatchType;
 import com.fconline.domain.match.vo.ShootResult;
 import com.fconline.domain.match.vo.ShootType;
+import com.fconline.domain.season.SeasonKind;
+import com.fconline.domain.season.repository.SeasonRepository;
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.Tuple;
 import com.querydsl.core.types.Projections;
@@ -55,9 +57,32 @@ import org.springframework.stereotype.Repository;
 public class MatchDetailRepositoryImpl implements MatchDetailRepositoryCustom {
 
     private final JPAQueryFactory queryFactory;
+    private final SeasonRepository seasonRepository;
 
-    public MatchDetailRepositoryImpl(JPAQueryFactory queryFactory) {
+    /** 프리시즌 구간 [from, toExclusive) — toExclusive가 null이면 진행 중. */
+    private record Window(Instant from, Instant toExclusive) {
+    }
+
+    /**
+     * seasons는 마이그레이션으로만 바뀌고(= 재배포), Flyway가 앱 기동 전에 돌므로 한 번 읽어 들고 있어도
+     * 된다. baseWhere가 쿼리마다 불리므로 매번 DB를 치지 않으려는 것.
+     */
+    private volatile List<Window> preseasonWindows;
+
+    public MatchDetailRepositoryImpl(JPAQueryFactory queryFactory, SeasonRepository seasonRepository) {
         this.queryFactory = queryFactory;
+        this.seasonRepository = seasonRepository;
+    }
+
+    private List<Window> preseasonWindows() {
+        List<Window> windows = preseasonWindows;
+        if (windows == null) {
+            windows = seasonRepository.findByKind(SeasonKind.PRESEASON).stream()
+                    .map(s -> new Window(s.startInstant(), s.endInstantExclusiveOrNull()))
+                    .toList();
+            preseasonWindows = windows;
+        }
+        return windows;
     }
 
     @Override
@@ -890,7 +915,35 @@ public class MatchDetailRepositoryImpl implements MatchDetailRepositoryCustom {
         if (to != null) {
             builder.and(m.matchDate.lt(to));
         }
+        excludePreseasons(builder, m, from, to);
         return builder;
+    }
+
+    /**
+     * "전체" 시즌(V32, 끝이 없는 범위)은 프리시즌만 빼고 모든 시즌을 보여줘야 한다(요청). 범위 하나로는
+     * 중간에 낀 프리시즌을 뺄 수 없어 여기서 구멍을 뚫는다. 규칙: 시작이 있는(from != null) 조회 범위가
+     * 프리시즌과 겹치는데 그 프리시즌 안쪽에 다 들어가 있지는 않으면 그 프리시즌 구간을 뺀다.
+     *   - 일반 시즌은 프리시즌과 안 겹친다 → 영향 없음
+     *   - 프리시즌 칩(또는 프리시즌 ∩ 팀 기간)은 프리시즌 안쪽 → 그대로 보인다
+     *   - 전체(또는 전체 ∩ 팀 기간)만 해당 → 프리시즌이 빠진다
+     *   - from == null(시즌 무관 "역대" 조회, 예: 상대별 역대 최고 기록)은 일부러 건드리지 않는다
+     */
+    private void excludePreseasons(BooleanBuilder builder, QMatch m, Instant from, Instant to) {
+        if (from == null) {
+            return;
+        }
+        for (Window w : preseasonWindows()) {
+            boolean overlaps = (w.toExclusive() == null || from.isBefore(w.toExclusive()))
+                    && (to == null || to.isAfter(w.from()));
+            boolean insideWindow = !from.isBefore(w.from())
+                    && (w.toExclusive() == null || (to != null && !to.isAfter(w.toExclusive())));
+            if (!overlaps || insideWindow) {
+                continue;
+            }
+            builder.and(w.toExclusive() == null
+                    ? m.matchDate.lt(w.from())
+                    : m.matchDate.lt(w.from()).or(m.matchDate.goe(w.toExclusive())));
+        }
     }
 
     private NumberExpression<Integer> winCase(QMatchDetail md) {

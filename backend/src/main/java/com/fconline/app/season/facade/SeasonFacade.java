@@ -4,7 +4,9 @@ import com.fconline.app.season.dto.SeasonResponse;
 import com.fconline.domain.shared.KstZone;
 import com.fconline.domain.season.repository.SeasonRepository;
 import com.fconline.infrastructure.cache.CacheNames;
+import com.fconline.domain.season.SeasonKind;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Component;
@@ -29,7 +31,9 @@ public class SeasonFacade {
     @Transactional(readOnly = true)
     public List<SeasonResponse> listSeasons() {
         LocalDate today = LocalDate.now(KstZone.ID);
+        // "전체"는 시즌이 바뀌어도 항상 맨 앞(요청) — 나머지는 최신 시즌부터. 안정 정렬이라 순서가 유지된다.
         return seasonRepository.findAllByOrderByStartDateDesc().stream()
+                .sorted(Comparator.comparing(season -> season.getKind() != SeasonKind.ALL))
                 .map(season -> SeasonResponse.from(season, today))
                 .toList();
     }

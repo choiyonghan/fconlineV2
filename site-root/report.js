@@ -1001,7 +1001,12 @@
           allSeasons = results[1];
           setStatus(null);
 
-          var sortedSeasons = allSeasons.slice().sort(function (a, b) { return b.id - a.id; });
+          // "전체"(kind=ALL)는 시즌이 바뀌어도 항상 맨 왼쪽 고정(요청), 나머지는 최신 시즌부터.
+          var sortedSeasons = allSeasons.slice().sort(function (a, b) {
+            var aAll = a.kind === 'ALL' ? 0 : 1;
+            var bAll = b.kind === 'ALL' ? 0 : 1;
+            return aAll - bAll || b.id - a.id;
+          });
           buildChips(seasonChipRow, sortedSeasons,
             function (s) { return s.id; },
             function (s) { return s.name; },

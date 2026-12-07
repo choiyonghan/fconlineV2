@@ -3,6 +3,8 @@ package com.fconline.domain.season;
 import com.fconline.domain.shared.KstZone;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -37,6 +39,10 @@ public class Season {
     @Column(name = "end_date")
     private LocalDate endDate;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "kind", nullable = false)
+    private SeasonKind kind = SeasonKind.REGULAR;
+
     public static Season open(String name, LocalDate startDate) {
         Season season = new Season();
         season.name = name;
@@ -48,7 +54,11 @@ public class Season {
         this.endDate = endDate;
     }
 
+    /** "전체"(ALL)는 끝이 없어 늘 오늘을 덮지만 진행 중인 시즌이 아니다 — SeasonRepository.findCurrent와 같은 규칙. */
     public boolean isCurrent(LocalDate reference) {
+        if (kind == SeasonKind.ALL) {
+            return false;
+        }
         boolean startedAlready = !reference.isBefore(startDate);
         boolean notEndedYet = (endDate == null) || !reference.isAfter(endDate);
         return startedAlready && notEndedYet;
