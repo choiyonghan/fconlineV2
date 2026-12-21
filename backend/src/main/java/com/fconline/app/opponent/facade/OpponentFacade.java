@@ -19,7 +19,12 @@ import com.fconline.domain.season.Season;
 import com.fconline.domain.streak.OpponentStreak;
 import com.fconline.domain.streak.repository.OpponentStreakRepository;
 import com.fconline.infrastructure.cache.CacheNames;
+import com.fconline.domain.match.vo.ChronologicalResult;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -98,15 +103,26 @@ public class OpponentFacade {
     }
 
     /**
-     * 이 상대와의 역대 최고 기록(최다 연승/무패/무승/연패 + 기간). 시즌·사용한 팀 필터와 무관하게
-     * 항상 전 기간(프리시즌 포함)이다 — opponent_streaks는 시즌별이라 "역대"를 줄 수 없어 매번
-     * 경기 결과를 재생해 계산한다(가벼운 2컬럼 프로젝션). Redis 캐시 대상(TTL 30분).
+     * 모든 상대와의 역대 최고 기록(최다 연승/무패/무승/연패 + 기간), 경기 수 많은 순.
+     * 시즌·사용한 팀 필터와 무관하게 항상 전 기간(프리시즌 포함)이다 — opponent_streaks는 시즌별이라
+     * "역대"를 줄 수 없어 매번 경기 결과를 재생해 계산한다(쿼리 1번, 가벼운 4컬럼 프로젝션).
+     * 닉네임은 그 상대와의 가장 최근 경기 것(닉변 대응). Redis 캐시 대상(TTL 30분).
      */
     @Cacheable(CacheNames.OPPONENT_STREAK_RECORDS)
     @Transactional(readOnly = true)
-    public OpponentStreakRecordsResponse getStreakRecords(String ouid, String opponentOuid, MatchType matchType) {
-        return OpponentStreakRecordsResponse.from(StreakRecords.from(
-                matchDetailRepository.findChronologicalResultsWithDate(ouid, opponentOuid, matchType, null, null)));
+    public List<OpponentStreakRecordsResponse> listStreakRecords(String ouid, MatchType matchType) {
+        Map<String, List<ChronologicalResult>> byOpponent = new LinkedHashMap<>();
+        for (ChronologicalResult r : matchDetailRepository.findAllChronologicalResults(ouid, matchType, null, null)) {
+            byOpponent.computeIfAbsent(r.opponentOuid(), k -> new ArrayList<>()).add(r);
+        }
+        return byOpponent.entrySet().stream()
+                .map(e -> {
+                    List<ChronologicalResult> results = e.getValue();
+                    String nickname = results.get(results.size() - 1).opponentNickname();
+                    return OpponentStreakRecordsResponse.of(e.getKey(), nickname, StreakRecords.from(results));
+                })
+                .sorted(Comparator.comparingInt(OpponentStreakRecordsResponse::totalMatches).reversed())
+                .toList();
     }
 
     @Transactional(readOnly = true)

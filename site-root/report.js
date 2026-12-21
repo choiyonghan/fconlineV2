@@ -146,64 +146,6 @@
     return wrap;
   }
 
-  // ---------------- 아주 가벼운 마크다운 → 안전한 HTML 변환 (AI 답변 렌더링용) ----------------
-  // AI 답변은 굵게/목록 같은 마크다운 서식이 섞여 오는데, 지금까지 textContent로만
-  // 꽂아 넣어서 **별표**가 그대로 문자로 보이고 스타일이 하나도 안 먹혔다. 원문은 먼저
-  // HTML 이스케이프하고, 그 위에 굵게/기울임/코드/목록/문단만 화이트리스트로 태그를 입혀서
-  // XSS 걱정 없이 실제로 스타일이 적용되게 만든다.
-  function escapeHtml(str) {
-    return String(str).replace(/[&<>"']/g, function (ch) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
-    });
-  }
-
-  function inlineMarkdown(escapedText) {
-    return escapedText
-      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-      .replace(/(^|[^*])\*([^*\n]+?)\*(?!\*)/g, '$1<em>$2</em>')
-      .replace(/`([^`\n]+?)`/g, '<code>$1</code>');
-  }
-
-  function renderMarkdownSafe(container, raw) {
-    container.replaceChildren();
-    var lines = String(raw).replace(/\r\n/g, '\n').split('\n');
-    var i = 0;
-    var isBullet = function (l) { return /^\s*[-*]\s+/.test(l); };
-    var isNumbered = function (l) { return /^\s*\d+[.)]\s+/.test(l); };
-    while (i < lines.length) {
-      if (!lines[i].trim()) { i++; continue; }
-      if (isBullet(lines[i])) {
-        var ul = document.createElement('ul');
-        while (i < lines.length && isBullet(lines[i])) {
-          var li = el('li');
-          li.innerHTML = inlineMarkdown(escapeHtml(lines[i].replace(/^\s*[-*]\s+/, '')));
-          ul.appendChild(li);
-          i++;
-        }
-        container.appendChild(ul);
-        continue;
-      }
-      if (isNumbered(lines[i])) {
-        var ol = document.createElement('ol');
-        while (i < lines.length && isNumbered(lines[i])) {
-          var oli = el('li');
-          oli.innerHTML = inlineMarkdown(escapeHtml(lines[i].replace(/^\s*\d+[.)]\s+/, '')));
-          ol.appendChild(oli);
-          i++;
-        }
-        container.appendChild(ol);
-        continue;
-      }
-      var paraLines = [];
-      while (i < lines.length && lines[i].trim() && !isBullet(lines[i]) && !isNumbered(lines[i])) {
-        paraLines.push(lines[i]);
-        i++;
-      }
-      var p = document.createElement('p');
-      p.innerHTML = inlineMarkdown(escapeHtml(paraLines.join('\n'))).replace(/\n/g, '<br>');
-      container.appendChild(p);
-    }
-  }
   // ---------------- API helpers ----------------
   function apiGet(path, params) {
     var url = new URL(path, BASE_URL);
@@ -331,63 +273,6 @@
       if (btn.getAttribute('aria-pressed') === 'true') return;
       playstyleTabButtons.forEach(function (b) { b.setAttribute('aria-pressed', String(b === btn)); });
       Object.keys(playstylePanels).forEach(function (key) { playstylePanels[key].hidden = key !== tab; });
-    });
-  });
-
-  // AI에게 물어보기 — 현재 선택된 유저/매치타입/시즌 기준으로 백엔드 AI 인사이트 API를 호출한다.
-  var aiAskForm = document.getElementById('ai-ask-form');
-  var aiQuestionInput = document.getElementById('ai-question');
-  var aiAskBtn = document.getElementById('ai-ask-btn');
-  var aiAnswerBox = document.getElementById('ai-answer-box');
-  var aiAnswerLoading = document.getElementById('ai-answer-loading');
-  var aiAnswerText = document.getElementById('ai-answer-text');
-
-  function setAiAsking(asking) {
-    aiAskBtn.disabled = asking;
-    aiAskBtn.textContent = asking ? '답변을 기다리는 중…' : '질문하기';
-  }
-
-  /**
-   * AI 호출이 20~40초씩 걸릴 때가 있어서(무료 티어), 버튼 텍스트만으로는 멈춘 것처럼
-   * 보이기 쉽다(요청) — 답변 대기 중엔 빈 답변 영역 가운데에 스피너를 띄운다.
-   */
-  function showAiLoading() {
-    aiAnswerBox.classList.remove('error');
-    aiAnswerText.hidden = true;
-    aiAnswerText.textContent = '';
-    aiAnswerLoading.hidden = false;
-    aiAnswerBox.hidden = false;
-  }
-
-  function showAiAnswer(text, isError) {
-    aiAnswerLoading.hidden = true;
-    aiAnswerText.hidden = false;
-    aiAnswerBox.classList.toggle('error', !!isError);
-    renderMarkdownSafe(aiAnswerText, text);
-    aiAnswerBox.hidden = false;
-  }
-
-  aiAskForm.addEventListener('submit', function (e) {
-    e.preventDefault();
-    var question = aiQuestionInput.value.trim();
-    if (!question) return;
-    if (question.length > 500) {
-      showAiAnswer('질문은 500자 이내로 입력해 주세요.', true);
-      return;
-    }
-    setAiAsking(true);
-    showAiLoading();
-    apiPost('/api/v1/insights/ask', {
-      ouid: state.ouid,
-      matchType: state.matchType,
-      seasonId: state.seasonId,
-      question: question
-    }).then(function (res) {
-      showAiAnswer(res.answer || '답변을 받지 못했습니다.', false);
-    }).catch(function () {
-      showAiAnswer('AI 답변을 가져오지 못했습니다. 잠시 후 다시 시도해 주세요.', true);
-    }).finally(function () {
-      setAiAsking(false);
     });
   });
 
@@ -1725,38 +1610,67 @@
   }
 
   /**
-   * 상대별 전적 펼침 패널 맨 위의 "역대 최고 기록" — 최다 연승/무패(승·무)/무승(무·패)/연패와
-   * 그 기간. 시즌 칩과 무관한 전 기간 기록이다(/opponents/{ouid}/streak-records).
+   * "🏆 상대별 역대 최고 기록" 표 — 상대 한 줄에 최다 연승/무패(승·무)/무승(무·패)/연패와 각 기간.
+   * 시즌 칩과 무관한 전 기간 기록이다(/api/v1/opponents/streak-records, 경기 수 많은 순).
+   * 열마다 전체 상대 중 최고 값은 강조해서 "누구한테 제일 길게 이겼/졌나"가 한눈에 보이게 한다.
    */
-  function streakRecordsSection(container, records) {
-    if (!records || !records.totalMatches) return;
-    container.appendChild(el('p', 'card-caption',
-      '🏆 역대 최고 기록 · 시즌 무관 전체 ' + fmt(records.totalMatches) + '경기 (' +
-      fmtShortDate(records.firstMatchDate) + ' ~ ' + fmtShortDate(records.lastMatchDate) + ')'));
-    var grid = el('div', 'stat-mini-grid opp-records-grid');
-    [
-      ['win', '🔥 최다 연승', '연승', '승리만 연속'],
-      ['unbeaten', '🛡️ 최다 무패', '경기 무패', '승·무 연속 (안 지고 버틴 경기)'],
-      ['winless', '💤 최다 무승', '경기 무승', '무·패 연속 (못 이긴 경기)'],
-      ['lose', '😭 최다 연패', '연패', '패배만 연속']
-    ].forEach(function (spec) {
-      var run = records[spec[0]];
-      var value = run.count > 0 ? run.count + spec[2] : '-';
-      var sub = '';
-      if (run.count > 0) {
-        var from = fmtShortDate(run.from), to = fmtShortDate(run.to);
-        sub = from === to ? from : from + ' ~ ' + to;
-      }
-      statMini(grid, spec[1], value, sub, spec[3]);
-      var box = grid.lastChild;
-      box.classList.add('record-' + spec[0]);
-      if (run.ongoing && run.count > 0) {
-        var sb = box.querySelector('.stat-mini-sub');
-        sb.appendChild(document.createTextNode(' · '));
-        sb.appendChild(el('span', 'record-ongoing', '진행 중'));
-      }
+  var STREAK_RECORD_COLUMNS = [
+    ['win', '🔥 최다 연승', '승리만 연속'],
+    ['unbeaten', '🛡️ 최다 무패', '승·무 연속 (안 지고 버틴 경기)'],
+    ['winless', '💤 최다 무승', '무·패 연속 (못 이긴 경기)'],
+    ['lose', '😭 최다 연패', '패배만 연속']
+  ];
+
+  function streakRecordsTable(container, rows) {
+    container.replaceChildren();
+    if (rows === null) { container.appendChild(el('p', 'card-empty', '역대 기록을 불러오지 못했습니다.')); return; }
+    if (!rows.length) { container.appendChild(el('p', 'card-empty', '상대 전적이 없습니다.')); return; }
+
+    var best = {};
+    STREAK_RECORD_COLUMNS.forEach(function (c) {
+      best[c[0]] = rows.reduce(function (m, r) { return Math.max(m, r[c[0]].count); }, 0);
     });
-    container.appendChild(grid);
+
+    var table = el('table', 'streak-records-table');
+    var thead = document.createElement('thead');
+    var htr = document.createElement('tr');
+    htr.appendChild(el('th', '', '상대'));
+    htr.appendChild(el('th', 'num', '경기'));
+    STREAK_RECORD_COLUMNS.forEach(function (c) {
+      var th = el('th', 'num', c[1]);
+      th.title = c[2];
+      htr.appendChild(th);
+    });
+    thead.appendChild(htr);
+    table.appendChild(thead);
+
+    var tbody = document.createElement('tbody');
+    rows.forEach(function (r) {
+      var tr = document.createElement('tr');
+      tr.appendChild(el('td', 'name-cell', r.opponentNickname));
+      var gamesTd = el('td', 'num', fmt(r.totalMatches));
+      gamesTd.title = fmtShortDate(r.firstMatchDate) + ' ~ ' + fmtShortDate(r.lastMatchDate);
+      tr.appendChild(gamesTd);
+      STREAK_RECORD_COLUMNS.forEach(function (c) {
+        var run = r[c[0]];
+        var td = el('td', 'num rec-cell rec-' + c[0]);
+        if (!run.count) {
+          td.appendChild(el('div', 'rec-count rec-none', '-'));
+        } else {
+          var count = el('div', 'rec-count', String(run.count));
+          if (run.count === best[c[0]]) count.classList.add('rec-best');
+          td.appendChild(count);
+          var from = fmtShortDate(run.from), to = fmtShortDate(run.to);
+          var period = el('div', 'rec-period', from === to ? from : from + '~' + to.slice(from.slice(0, 3) === to.slice(0, 3) ? 3 : 0));
+          if (run.ongoing) period.appendChild(el('span', 'rec-ongoing', ' 진행 중'));
+          td.appendChild(period);
+        }
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    container.appendChild(table);
   }
 
   // ---------------- match detail modal ----------------
@@ -2689,11 +2603,7 @@
             // 이 상대전 평균 어시 xA값용(요청 — xG 노출하는 곳엔 전부 xA도 같이).
             apiGet('/api/v1/records/assisted-shot-heatmap',
               { ouid: qs.ouid, matchType: qs.matchType, seasonId: qs.seasonId, teamPeriodId: qs.teamPeriodId, opponentOuid: o.opponentOuid })
-              .catch(function () { return { points: [] }; }),
-            // 역대 최고 기록 — 시즌/팀 필터와 무관하게 항상 전 기간(그래서 seasonId/teamPeriodId를 안 넘긴다).
-            apiGet('/api/v1/opponents/' + encodeURIComponent(o.opponentOuid) + '/streak-records',
-              { ouid: qs.ouid, matchType: qs.matchType })
-              .catch(function () { return null; })
+              .catch(function () { return { points: [] }; })
           ]).then(function (results) {
               var matches = results[0];
               var vsOpponentPlayers = results[1];
@@ -2701,8 +2611,6 @@
               var concededPoints = results[3].points;
               var assistedPoints = results[4].points;
               inner.replaceChildren();
-              // 이번 시즌 경기가 없어도 역대 기록은 있을 수 있으므로 빈 상태 체크보다 먼저 그린다.
-              streakRecordsSection(inner, results[5]);
               if (!matches.length) {
                 inner.appendChild(el('p', 'card-empty', '최근 경기 기록이 없습니다.'));
                 return;
@@ -3599,7 +3507,13 @@
       apiGet('/api/v1/records/player-grades', qs).catch(function () { return []; }),
       // xA(기대 어시스트, 요청 — xG 노출하는 곳엔 전부 xA도 같이) — 실패해도 나머지는 정상 표시.
       apiGet('/api/v1/records/assisted-shot-heatmap', { ouid: qs.ouid, matchType: qs.matchType, seasonId: qs.seasonId, teamPeriodId: qs.teamPeriodId })
-        .catch(function () { return { points: [] }; })
+        .catch(function () { return { points: [] }; }),
+      // 상대별 역대 최고 기록 — 시즌/팀 필터와 무관(그래서 seasonId/teamPeriodId를 안 넘긴다).
+      // 공식경기는 카드 자체를 숨기므로 요청하지 않는다. 실패해도 나머지 화면은 정상 표시(null).
+      state.matchType === 'OFFICIAL'
+        ? Promise.resolve([])
+        : apiGet('/api/v1/opponents/streak-records', { ouid: qs.ouid, matchType: qs.matchType })
+          .catch(function () { return null; })
     ]).then(function (r) {
       if (seq !== loadSeq) return; // 응답 도착 전에 선택이 또 바뀐 경우 — 낡은 응답은 버린다
       setStatus(null);
@@ -3607,7 +3521,8 @@
       r[7].forEach(function (g) { playerGradeMap[g.spId] = g.grade; });
       renderAll(user, {
         overall: r[0], opponents: r[1], allPlayers: r[2], assistChains: r[3],
-        heatmap: r[4], concededHeatmap: r[5], matches: r[6], assistedHeatmap: r[8]
+        heatmap: r[4], concededHeatmap: r[5], matches: r[6], assistedHeatmap: r[8],
+        streakRecords: r[9]
       });
     }).catch(function (err) {
       if (seq !== loadSeq) return;
@@ -3732,6 +3647,11 @@
     opponentsCard.hidden = state.matchType === 'OFFICIAL';
     if (!opponentsCard.hidden) {
       opponentsTable(document.getElementById('table-opponents'), d.opponents);
+    }
+    var streakRecordsCard = document.getElementById('streak-records-card');
+    streakRecordsCard.hidden = state.matchType === 'OFFICIAL';
+    if (!streakRecordsCard.hidden) {
+      streakRecordsTable(document.getElementById('table-streak-records'), d.streakRecords);
     }
 
     // recent matches — 상대 무관, 이 유저의 진짜 최신 경기 (더보기 페이징)

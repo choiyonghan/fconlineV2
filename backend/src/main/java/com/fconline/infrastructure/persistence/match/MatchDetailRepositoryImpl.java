@@ -340,16 +340,17 @@ public class MatchDetailRepositoryImpl implements MatchDetailRepositoryCustom {
     }
 
     @Override
-    public List<ChronologicalResult> findChronologicalResultsWithDate(String ouid, String opponentOuid,
-                                                                       MatchType matchType, Instant from, Instant to) {
+    public List<ChronologicalResult> findAllChronologicalResults(String ouid, MatchType matchType,
+                                                                  Instant from, Instant to) {
         QMatchDetail md = QMatchDetail.matchDetail;
         QMatch m = QMatch.match;
 
         return queryFactory
-                .select(Projections.constructor(ChronologicalResult.class, md.result, m.matchDate))
+                .select(Projections.constructor(ChronologicalResult.class,
+                        md.opponentOuid, md.opponentNickname, md.result, m.matchDate))
                 .from(md)
                 .join(md.match, m)
-                .where(baseWhere(md, m, ouid, matchType, from, to).and(md.opponentOuid.eq(opponentOuid)))
+                .where(baseWhere(md, m, ouid, matchType, from, to).and(md.opponentOuid.isNotNull()))
                 .orderBy(m.matchDate.asc(), m.matchId.asc())
                 .fetch();
     }

@@ -75,11 +75,11 @@ public interface MatchDetailRepositoryCustom {
                                                 Instant from, Instant to);
 
     /**
-     * findChronologicalResults와 같은 필터/순서에 경기 시각까지 함께 — 상대별 역대 최고 기록
-     * (StreakRecords, 기간 표시용) 전용. from/to가 null이면 그 방향으로 제한 없음(= 전 기간).
+     * 이 유저의 모든 상대와의 경기 결과를 매치 날짜 오름차순으로(상대·시각 포함) — 상대별 역대 최고
+     * 기록(StreakRecords) 전용. findChronologicalResults와 같은 필터. from/to가 null이면 그 방향으로
+     * 제한 없음(= 전 기간). 상대 ouid가 없는 행은 제외한다.
      */
-    List<ChronologicalResult> findChronologicalResultsWithDate(String ouid, String opponentOuid, MatchType matchType,
-                                                               Instant from, Instant to);
+    List<ChronologicalResult> findAllChronologicalResults(String ouid, MatchType matchType, Instant from, Instant to);
 
     /**
      * 특정 상대와의 개별 경기 목록 (페이지네이션). 목록 화면은 shoot_detail/player_squad/

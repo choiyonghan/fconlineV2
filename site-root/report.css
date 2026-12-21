@@ -333,88 +333,6 @@
   }
   @media (prefers-reduced-motion: reduce) { .grid-flash { animation: none; } }
 
-  /* ---------- AI에게 물어보기 ---------- */
-  .ai-ask-row { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
-  .ai-question-input {
-    flex: 1;
-    min-width: 200px;
-    font-family: var(--font-body);
-    font-size: 13px;
-    color: var(--text-primary);
-    background: var(--page-plane);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 9px 11px;
-    resize: vertical;
-  }
-  .ai-question-input:focus-visible { outline: 2px solid var(--series-1); outline-offset: 1px; }
-  .ai-ask-btn {
-    flex: none;
-    font-family: var(--font-display);
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.02em;
-    color: #fff;
-    background: var(--series-1);
-    border: none;
-    border-radius: 6px;
-    padding: 0 18px;
-    height: 40px;
-    cursor: pointer;
-  }
-  .ai-ask-btn:hover:not(:disabled) { filter: brightness(1.1); }
-  .ai-ask-btn:disabled { opacity: 0.6; cursor: default; }
-  .ai-answer-box {
-    margin-top: 12px;
-    background: var(--page-plane);
-    border: 1px solid var(--border);
-    border-left: 3px solid var(--series-1);
-    border-radius: 6px;
-    padding: 12px 14px;
-  }
-  .ai-answer-box.error { border-left-color: var(--status-critical); }
-  .ai-answer-box.error .ai-answer-text { color: var(--status-critical); }
-  /* AI 답변 대기 중 — 빈 답변 영역 가운데에 스피너를 띄운다(요청). AI 호출이 20~40초씩
-     걸릴 때가 있어서, 버튼 텍스트("답변을 기다리는 중…")만으로는 멈춘 것처럼 보이기 쉽다. */
-  .ai-answer-loading {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    min-height: 120px;
-    padding: 20px;
-  }
-  .ai-answer-loading[hidden] { display: none; }
-  .ai-answer-loading p {
-    font-family: var(--font-display);
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.02em;
-    color: var(--text-secondary);
-    margin: 0;
-  }
-  .ai-answer-text {
-    font-size: 13px;
-    line-height: 1.65;
-    color: var(--text-primary);
-  }
-  .ai-answer-text > *:first-child { margin-top: 0; }
-  .ai-answer-text > *:last-child { margin-bottom: 0; }
-  .ai-answer-text p { margin: 0 0 10px; }
-  .ai-answer-text ul, .ai-answer-text ol { margin: 0 0 10px; padding-left: 20px; }
-  .ai-answer-text li { margin-bottom: 4px; }
-  .ai-answer-text strong { font-weight: 700; }
-  .ai-answer-text em { font-style: italic; }
-  .ai-answer-text code {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 12px;
-    background: var(--surface-1);
-    border: 1px solid var(--border);
-    border-radius: 3px;
-    padding: 1px 5px;
-  }
-
   .legend { display: flex; gap: 14px; margin-bottom: 10px; flex-wrap: wrap; }
   .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); }
   .legend-swatch { width: 10px; height: 10px; border-radius: 2px; flex: none; }
@@ -589,16 +507,6 @@
 
   /* ---------- 상대별 전적 펼침 — 이 상대전 평균/TOP3 ---------- */
   .opp-summary-grid { margin-top: 12px; margin-bottom: 14px; }
-  /* 역대 최고 기록(시즌 무관) — 펼침 패널 맨 위. 4칸 한 줄, 좁은 화면은 2x2. */
-  .opp-records-grid { grid-template-columns: repeat(4, 1fr); margin-bottom: 14px; }
-  @media (max-width: 560px) {
-    .opp-records-grid { grid-template-columns: 1fr 1fr; }
-  }
-  .opp-records-grid .record-win .stat-mini-value,
-  .opp-records-grid .record-unbeaten .stat-mini-value { color: var(--status-good); }
-  .opp-records-grid .record-winless .stat-mini-value { color: var(--status-warning-text); }
-  .opp-records-grid .record-lose .stat-mini-value { color: var(--status-critical); }
-  .record-ongoing { font-weight: 600; color: var(--text-primary); }
   .opp-top3-wrap { display: flex; flex-direction: column; gap: 12px; }
   .top3-list { display: flex; flex-direction: column; gap: 6px; }
   .top3-row {
@@ -1042,3 +950,16 @@
   .search-match-score { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--text-primary); flex: 0 0 auto; }
   .search-match-opponent { color: var(--text-secondary); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+
+  /* ---------- 상대별 역대 최고 기록 표 (AI 질문 카드 자리) ---------- */
+  .streak-records-table th[title] { cursor: help; }
+  .streak-records-table td.rec-cell { vertical-align: top; white-space: nowrap; }
+  .rec-count { font-family: var(--font-display); font-size: 15px; font-weight: 600; line-height: 1.2; }
+  .rec-win .rec-count, .rec-unbeaten .rec-count { color: var(--status-good); }
+  .rec-winless .rec-count { color: var(--status-warning-text); }
+  .rec-lose .rec-count { color: var(--status-critical); }
+  .rec-count.rec-none { color: var(--text-muted); font-weight: 400; }
+  /* 열(기록 종류)마다 전체 상대 중 최고 값 */
+  .rec-count.rec-best { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+  .rec-period { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+  .rec-ongoing { font-weight: 600; color: var(--text-primary); }

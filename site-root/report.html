@@ -60,21 +60,12 @@
   <section class="tiles" id="tiles" aria-label="종합 스탯"></section>
 
   <div class="grid-2" style="margin-bottom:14px;">
-    <div class="card">
-      <p class="card-title">🤖 AI에게 물어보기</p>
-      <p class="card-caption">지금 선택한 유저·매치타입·시즌 기준으로 데이터를 근거로 답해드려요.</p>
-      <form class="ai-ask-row" id="ai-ask-form">
-        <textarea id="ai-question" class="ai-question-input" maxlength="500" rows="2"
-          placeholder="예: 최근 폼이 어때? 어떤 상대를 조심해야 해?"></textarea>
-        <button type="submit" class="ai-ask-btn" id="ai-ask-btn">질문하기</button>
-      </form>
-      <div class="ai-answer-box" id="ai-answer-box" hidden>
-        <div class="ai-answer-loading" id="ai-answer-loading" hidden>
-          <div class="spinner" aria-hidden="true"></div>
-          <p>답변을 기다리는 중…</p>
-        </div>
-        <div class="ai-answer-text" id="ai-answer-text"></div>
-      </div>
+    <!-- 상대별 역대 최고 기록 — 시즌 칩/팀 필터와 무관하게 항상 전 기간(/api/v1/opponents/streak-records).
+         공식경기는 상대별 분해가 의미 없어 상대별 전적 카드처럼 커스텀에서만 보인다. -->
+    <div class="card" id="streak-records-card">
+      <p class="card-title">🏆 상대별 역대 최고 기록</p>
+      <p class="card-caption" id="streak-records-caption">시즌 무관 전체 경기 기준 · 무패 = 승·무 연속, 무승 = 무·패 연속</p>
+      <div class="table-scroll" id="table-streak-records"></div>
     </div>
 
     <div class="card">

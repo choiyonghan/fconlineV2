@@ -33,12 +33,11 @@ public class OpponentController {
         return opponentFacade.listOpponents(ouid, matchType, seasonId, teamPeriodId);
     }
 
-    /** 이 상대와의 역대(전 기간) 최고 기록 — seasonId/teamPeriodId를 받지 않는 게 의도다. */
-    @GetMapping("/{opponentOuid}/streak-records")
-    public OpponentStreakRecordsResponse getStreakRecords(@PathVariable String opponentOuid,
-                                                           @RequestParam String ouid,
-                                                           @RequestParam MatchType matchType) {
-        return opponentFacade.getStreakRecords(ouid, opponentOuid, matchType);
+    /** 모든 상대와의 역대(전 기간) 최고 기록 — seasonId/teamPeriodId를 받지 않는 게 의도다. */
+    @GetMapping("/streak-records")
+    public List<OpponentStreakRecordsResponse> listStreakRecords(@RequestParam String ouid,
+                                                                  @RequestParam MatchType matchType) {
+        return opponentFacade.listStreakRecords(ouid, matchType);
     }
 
     @GetMapping("/{opponentOuid}/matches")
