@@ -21,6 +21,11 @@ services:
         sync: false
       - key: SUPABASE_DB_PASSWORD
         sync: false
+      # 무료 인스턴스(0.1 CPU)는 JVM의 첫 TLS 핸드셰이크가 Supabase 풀러 대기 한도(약 6초)를
+      # 넘겨 "SSL error: Remote host terminated the handshake"로 끊긴다. Flyway가 재시도하게 하면
+      # 두 번째 시도는 TLS가 이미 데워져 있어 바로 붙는다(2026-12-21 장애에서 확인).
+      - key: SPRING_FLYWAY_CONNECTRETRIES
+        value: "10"
       - key: NEXON_API_KEY
         sync: false
       - key: NEXON_API_KEY_2
