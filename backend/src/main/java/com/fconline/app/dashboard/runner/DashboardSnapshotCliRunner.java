@@ -6,7 +6,6 @@ import com.fconline.app.dashboard.facade.DashboardSnapshotBuilder;
 import com.fconline.app.season.dto.SeasonResponse;
 import com.fconline.domain.match.vo.MatchType;
 import com.fconline.domain.shared.KstZone;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -35,7 +34,7 @@ import org.springframework.stereotype.Component;
  * (data/dashboard-snapshot.json · data/dashboard-snapshot-official.json)에도 그대로 써서 프론트의
  * 기본 진입 경로는 바뀌지 않는다.
  * - 현재 시즌 · "전체"(end_date 없음): 매일 다시 만든다.
- * - 종료된 시즌: 데이터가 더는 안 바뀌므로 파일이 없거나 AI 랭킹이 실패한 파일일 때만 만든다
+ * - 종료된 시즌: 데이터가 더는 안 바뀌므로 파일이 없을 때만 만든다
  *   (Gemini 호출·배치 시간 절약).
  * 실행: java -jar app.jar --spring.profiles.active=dashboard-snapshot
  */
@@ -105,12 +104,16 @@ public class DashboardSnapshotCliRunner implements ApplicationRunner {
         return PER_SEASON_DIR.resolve(matchType.name().toLowerCase(Locale.ROOT) + "-season-" + seasonId + ".json");
     }
 
-    /** 파일이 있고 AI 랭킹이 성공한 스냅샷이면 재사용한다(실패본은 다음 배치 때 다시 시도). */
+    /**
+     * 읽을 수 있는 파일이 이미 있으면 재사용한다. AI 랭킹이 실패한(대체 랭킹) 파일이어도 다시 만들지
+     * 않는다 — GitHub 시크릿에 GEMINI_API_KEY를 안 넣기로 해서(2026-12-26) 실패본까지 재생성하면
+     * 매일 종료 시즌 전부를 헛되이 다시 돌리게 된다. 키를 넣은 뒤 다시 만들고 싶으면 파일을 지우면 된다.
+     */
     private boolean isUsableExisting(Path path) {
         if (!Files.exists(path)) return false;
         try {
-            JsonNode root = objectMapper.readTree(path.toFile());
-            return !root.path("aiRankingFailed").asBoolean(true);
+            objectMapper.readTree(path.toFile());
+            return true;
         } catch (IOException e) {
             return false;
         }
