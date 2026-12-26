@@ -42,6 +42,12 @@
         <span class="filter-label">시즌</span>
         <div class="chip-row" id="season-select" role="group" aria-label="시즌 선택"></div>
       </div>
+      <!-- "전체" 대시보드 전용 시즌 칩 — 시즌별 스냅샷 파일(data/dashboard-snapshots/)을 고른다.
+           개인 리포트용 #season-select(백엔드 /api/v1/seasons)와는 별개다. -->
+      <div class="filter-group" id="dashboard-season-filter-group" hidden>
+        <span class="filter-label">시즌</span>
+        <div class="chip-row" id="dashboard-season-select" role="group" aria-label="대시보드 시즌 선택"></div>
+      </div>
       <div class="filter-group" id="team-filter-group" hidden>
         <span class="filter-label">사용한 팀</span>
         <div class="chip-row" id="team-select" role="group" aria-label="사용한 팀 선택"></div>

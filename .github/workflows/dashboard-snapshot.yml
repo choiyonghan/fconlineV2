@@ -59,8 +59,9 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           # 두 파일 중 하나가 그 스코프 빌드 실패로 아예 안 만들어졌을 수도 있으니(예: 첫 실행,
           # 또는 한쪽만 예외) 존재하는 파일만 add한다 — 없는 경로를 add하면 스텝 자체가 실패한다.
-          for f in data/dashboard-snapshot.json data/dashboard-snapshot-official.json; do
-            [ -f "$f" ] && git add "$f"
+          # 시즌별 스냅샷(data/dashboard-snapshots/*.json, 2026-12-26 추가)도 같이 커밋한다.
+          for f in data/dashboard-snapshot.json data/dashboard-snapshot-official.json data/dashboard-snapshots/*.json; do
+            if [ -f "$f" ]; then git add "$f"; fi
           done
           if git diff --cached --quiet; then
             echo "변경 없음 — 커밋 생략"

@@ -6,6 +6,7 @@ import com.fconline.app.dashboard.dto.DashboardCombo;
 import com.fconline.app.dashboard.dto.DashboardPooledPlayer;
 import com.fconline.app.dashboard.dto.DashboardRankingEntry;
 import com.fconline.app.dashboard.dto.DashboardScopeSummary;
+import com.fconline.app.dashboard.dto.DashboardSeasonOption;
 import com.fconline.app.dashboard.dto.DashboardSnapshotFile;
 import com.fconline.app.dashboard.dto.DashboardTopPlayer;
 import com.fconline.app.dashboard.dto.DashboardUserSnapshot;
@@ -24,7 +25,10 @@ import com.fconline.app.user.dto.TrackedUserResponse;
 import com.fconline.app.user.facade.UserFacade;
 import com.fconline.domain.match.vo.MatchType;
 import com.fconline.infrastructure.gemini.GeminiApiClient;
+import com.fconline.domain.season.SeasonKind;
+import com.fconline.domain.shared.KstZone;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -79,10 +83,33 @@ public class DashboardSnapshotBuilder {
         this.objectMapper = objectMapper;
     }
 
+    /**
+     * 스냅샷을 만들 시즌 목록 — 이미 시작한 시즌 전부(프리시즌·"전체" 포함, 아직 시작 안 한 시즌만
+     * 제외). 시즌별로 대시보드를 보여달라는 요청(2026-12-26)으로 생겼다.
+     */
     @Transactional(readOnly = true)
-    public DashboardSnapshotFile build(MatchType matchType) {
+    public List<SeasonResponse> listSnapshotSeasons() {
+        LocalDate today = LocalDate.now(KstZone.ID);
+        return seasonFacade.listSeasons().stream()
+                .filter(s -> !s.startDate().isAfter(today))
+                .toList();
+    }
+
+    /** 진행 중인 시즌(current=true). 없으면 최신 시즌. */
+    @Transactional(readOnly = true)
+    public SeasonResponse currentSeason() {
+        return resolveCurrentSeason();
+    }
+
+    /**
+     * season 하나를 스코프로 스냅샷을 만든다. seasonOptions는 프론트 시즌 칩용 목록으로 파일에
+     * 그대로 실린다.
+     */
+    @Transactional(readOnly = true)
+    public DashboardSnapshotFile build(MatchType matchType, SeasonResponse season,
+                                       List<DashboardSeasonOption> seasonOptions) {
         List<TrackedUserResponse> users = userFacade.listTrackedUsers();
-        SeasonResponse currentSeason = resolveCurrentSeason();
+        SeasonResponse currentSeason = season;
         Long seasonId = currentSeason.id();
 
         Map<String, DashboardScopeSummary> summaryByOuid = new LinkedHashMap<>();
@@ -100,12 +127,12 @@ public class DashboardSnapshotBuilder {
             snapshots.put(u.ouid(), new DashboardUserSnapshot(u.ouid(), u.nickname(), summaryByOuid.get(u.ouid())));
         }
 
-        RankingResult ranking = buildRanking(matchType, users, summaryByOuid);
+        RankingResult ranking = buildRanking(matchType, currentSeason, users, summaryByOuid);
         List<DashboardPooledPlayer> allPlayers = buildPooledPlayers(users, matchType, seasonId, playersByOuid);
 
-        return new DashboardSnapshotFile(matchType, Instant.now(), currentSeason.name(),
+        return new DashboardSnapshotFile(matchType, Instant.now(), seasonId, currentSeason.name(),
                 ranking.failed(), ranking.note(), ranking.introText(), ranking.outroText(),
-                ranking.entries(), snapshots, allPlayers);
+                ranking.entries(), snapshots, allPlayers, seasonOptions);
     }
 
     /**
@@ -278,12 +305,16 @@ public class DashboardSnapshotBuilder {
                                   List<DashboardRankingEntry> entries) {
     }
 
-    /** rankingSystemInstruction/buildRankingPrompt에 끼워 넣는 스코프 설명 — matchType별로 문구만 다르다. */
-    private static String scopeLabel(MatchType matchType) {
-        return matchType == MatchType.OFFICIAL ? "현재 시즌 공식전(랭크 매치)" : "\"모두의 커스텀\"(현재시즌 커스텀 매치)";
+    /** rankingSystemInstruction/buildRankingPrompt에 끼워 넣는 스코프 설명 — matchType·시즌별로 문구만 다르다. */
+    private static String scopeLabel(MatchType matchType, SeasonResponse season) {
+        String seasonLabel = season.kind() == SeasonKind.ALL ? "전체 기간(프리시즌 제외 모든 시즌)"
+                : season.current() ? "현재 시즌(" + season.name() + ")"
+                : "지난 시즌(" + season.name() + ", 이미 종료됨)";
+        return matchType == MatchType.OFFICIAL ? seasonLabel + " 공식전(랭크 매치)"
+                : "\"모두의 커스텀\"(" + seasonLabel + " 커스텀 매치)";
     }
 
-    private static String rankingSystemInstruction(MatchType matchType) {
+    private static String rankingSystemInstruction(MatchType matchType, SeasonResponse season) {
         return """
             너는 FC 온라인(피파온라인) 친구 그룹의 전적 데이터를 근거로 "종합 순위 리포트"를 발표하는
             과장되고 유쾌한 스포츠 해설자다. 아래 유저들의 %s 통계를
@@ -299,14 +330,14 @@ public class DashboardSnapshotBuilder {
              "ranking":[{"nickname":"정확히 입력받은 닉네임 그대로","rank":1,"reason":"전적 요약 + 2~3문장 유쾌한 해설"}, ...],
              "outroText":"전체 총평 1문단(재밌게)"}
             입력받은 유저 수와 정확히 같은 개수의 ranking 항목을, rank는 1부터 그 수까지 중복 없이 채워라.
-            """.formatted(scopeLabel(matchType));
+            """.formatted(scopeLabel(matchType, season));
     }
 
-    private RankingResult buildRanking(MatchType matchType, List<TrackedUserResponse> users,
+    private RankingResult buildRanking(MatchType matchType, SeasonResponse season, List<TrackedUserResponse> users,
                                         Map<String, DashboardScopeSummary> summaryByOuid) {
         try {
-            String prompt = buildRankingPrompt(matchType, users, summaryByOuid);
-            String raw = geminiApiClient.askJson(rankingSystemInstruction(matchType), prompt);
+            String prompt = buildRankingPrompt(matchType, season, users, summaryByOuid);
+            String raw = geminiApiClient.askJson(rankingSystemInstruction(matchType, season), prompt);
             return parseRanking(raw, users);
         } catch (Exception e) {
             log.error("AI 랭킹 호출/파싱 실패 — 승률 기준 대체 랭킹(고정 유머 해설 포함)으로 대체합니다.", e);
@@ -314,10 +345,10 @@ public class DashboardSnapshotBuilder {
         }
     }
 
-    private String buildRankingPrompt(MatchType matchType, List<TrackedUserResponse> users,
+    private String buildRankingPrompt(MatchType matchType, SeasonResponse season, List<TrackedUserResponse> users,
                                        Map<String, DashboardScopeSummary> summaryByOuid) {
         StringBuilder sb = new StringBuilder();
-        sb.append("유저 ").append(users.size()).append("명(").append(scopeLabel(matchType)).append(" 기준):\n\n");
+        sb.append("유저 ").append(users.size()).append("명(").append(scopeLabel(matchType, season)).append(" 기준):\n\n");
         for (TrackedUserResponse u : users) {
             sb.append("- 닉네임: ").append(u.nickname()).append("\n");
             appendScopeLine(sb, summaryByOuid.get(u.ouid()));

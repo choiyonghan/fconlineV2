@@ -22,6 +22,9 @@ import java.util.Map;
 public record DashboardSnapshotFile(
         MatchType matchType,
         Instant generatedAt,
+        /** 이 스냅샷이 집계한 시즌 id — 시즌별 스냅샷 파일(요청, 2026-12-26)이 생기면서 추가. */
+        Long seasonId,
+        /** 이 스냅샷이 집계한 시즌 이름(필드명은 호환 때문에 유지 — 과거 시즌 파일이면 그 시즌 이름). */
         String currentSeasonName,
         boolean aiRankingFailed,
         String aiRankingNote,
@@ -35,6 +38,8 @@ public record DashboardSnapshotFile(
          * 이 배열 하나로 TOP5 랭킹 여러 종류(득점/평균득점/도움/...)와 하단 정렬 가능한 전체 그리드를
          * 전부 계산한다(서버에서 카테고리별 TOP5를 미리 만들지 않음 — 프론트에서 정렬/슬라이스).
          */
-        List<DashboardPooledPlayer> allPlayers
+        List<DashboardPooledPlayer> allPlayers,
+        /** 스냅샷이 있는 시즌 목록(프론트 시즌 칩용) — 프론트는 현재 시즌 파일의 이 값만 쓴다. */
+        List<DashboardSeasonOption> seasons
 ) {
 }

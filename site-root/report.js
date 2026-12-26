@@ -12,6 +12,7 @@
    * 로직을 그대로 재사용할 수 있다.
    */
   var ALL_OUID = '__ALL__';
+  var DASHBOARD_SNAPSHOT_BASE_URL = 'https://raw.githubusercontent.com/choiyonghan/fconlineV2/main/data/';
   var DASHBOARD_SNAPSHOT_URL_BY_MATCHTYPE = {
     CUSTOM: 'https://raw.githubusercontent.com/choiyonghan/fconlineV2/main/data/dashboard-snapshot.json',
     OFFICIAL: 'https://raw.githubusercontent.com/choiyonghan/fconlineV2/main/data/dashboard-snapshot-official.json'
@@ -296,32 +297,63 @@
   var seasonFilterGroup = document.getElementById('season-filter-group');
   var userReportContent = document.getElementById('user-report-content');
   var dashboardSummaryEl = document.getElementById('dashboard-summary');
-  var dashboardSnapshotPromiseByType = {}; // 칩/매치타입을 왔다갔다 눌러도 재요청하지 않도록 매치타입별로 메모이즈
+  var dashboardSeasonFilterGroup = document.getElementById('dashboard-season-filter-group');
+  var dashboardSeasonChipRow = document.getElementById('dashboard-season-select');
+  var dashboardSnapshotPromiseByKey = {}; // 칩/매치타입/시즌을 왔다갔다 눌러도 재요청하지 않도록 (매치타입|시즌)별로 메모이즈
+  // 대시보드 시즌 선택(요청, 2026-12-26) — null이면 현재 시즌(기존 경로 파일). 시즌 칩 목록은
+  // 현재 시즌 스냅샷의 data.seasons에서 한 번 받아 둔다(과거 시즌 파일의 목록은 오래됐을 수 있음).
+  var dashboardSeasonId = null;
+  var dashboardSeasons = null;
 
   /** "전체" 칩 선택 시 개인 리포트 섹션들을 숨기고 대시보드 섹션만, 나머지는 반대로. */
   function showAllMode(isAll) {
     userReportContent.hidden = isAll;
     dashboardSummaryEl.hidden = !isAll;
-    // matchtypeFilterGroup은 "전체" 모드에서도 이제 보여준다(요청 — CUSTOM/OFFICIAL 스냅샷이
-    // 둘 다 있어서 더는 커스텀 고정 스코프가 아니다). 시즌 선택만 여전히 무의미해서 숨긴다 —
-    // 두 스코프 다 항상 "현재 시즌" 하나로 고정이라(DashboardSnapshotBuilder 참고).
+    // 개인 리포트용 시즌 칩(백엔드 시즌 목록)은 숨기고, 대신 대시보드 전용 시즌 칩(스냅샷 파일
+    // 기준)을 보여준다 — 시즌 목록이 아직 없으면(배치가 시즌별 파일을 만들기 전) 계속 숨김.
     seasonFilterGroup.hidden = isAll;
+    dashboardSeasonFilterGroup.hidden = !isAll || !dashboardSeasons || !dashboardSeasons.length;
     if (isAll) document.getElementById('page-title').textContent = '전체 유저 요약';
+  }
+
+  function dashboardSnapshotUrl(matchType, seasonId) {
+    if (seasonId == null) return DASHBOARD_SNAPSHOT_URL_BY_MATCHTYPE[matchType];
+    return DASHBOARD_SNAPSHOT_BASE_URL + 'dashboard-snapshots/' + matchType.toLowerCase() + '-season-' + seasonId + '.json';
   }
 
   /** 백엔드를 전혀 거치지 않는다(raw.githubusercontent.com 정적 fetch) — 초기 진입 시 chip
       목록도 이 응답의 data.ranking(ouid+nickname)에서 뽑아 쓴다(init 참고), 그래야 첫 화면이
-      백엔드 콜드 스타트와 완전히 무관해진다. 실패하면 호출부가 알아서 폴백한다. */
-  function fetchDashboardSnapshot(matchType) {
-    if (!dashboardSnapshotPromiseByType[matchType]) {
-      dashboardSnapshotPromiseByType[matchType] = fetch(DASHBOARD_SNAPSHOT_URL_BY_MATCHTYPE[matchType], { cache: 'no-store' })
+      백엔드 콜드 스타트와 완전히 무관해진다. 실패하면 호출부가 알아서 폴백한다.
+      seasonId가 null이면 현재 시즌(기존 경로), 아니면 시즌별 파일. */
+  function fetchDashboardSnapshot(matchType, seasonId) {
+    var key = matchType + '|' + (seasonId == null ? 'current' : seasonId);
+    if (!dashboardSnapshotPromiseByKey[key]) {
+      dashboardSnapshotPromiseByKey[key] = fetch(dashboardSnapshotUrl(matchType, seasonId), { cache: 'no-store' })
         .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
         .catch(function (err) {
-          dashboardSnapshotPromiseByType[matchType] = null; // 실패하면 다음 시도 때 재요청할 수 있게 캐시를 비운다
+          dashboardSnapshotPromiseByKey[key] = null; // 실패하면 다음 시도 때 재요청할 수 있게 캐시를 비운다
           throw err;
         });
     }
-    return dashboardSnapshotPromiseByType[matchType];
+    return dashboardSnapshotPromiseByKey[key];
+  }
+
+  /** 대시보드 시즌 칩 — "전체"(kind=ALL)는 맨 왼쪽, 나머지는 최신 시즌부터(개인 리포트 시즌 칩과 같은 순서). */
+  function buildDashboardSeasonChips(seasons, activeId) {
+    var sorted = seasons.slice().sort(function (a, b) {
+      var aAll = a.kind === 'ALL' ? 0 : 1;
+      var bAll = b.kind === 'ALL' ? 0 : 1;
+      return aAll - bAll || b.id - a.id;
+    });
+    buildChips(dashboardSeasonChipRow, sorted,
+      function (s) { return s.id; },
+      function (s) { return s.name; },
+      function (value) {
+        var picked = dashboardSeasons.filter(function (s) { return String(s.id) === String(value); })[0];
+        dashboardSeasonId = picked && !picked.current ? picked.id : null;
+        loadDashboardSummary();
+      });
+    setActiveChip(dashboardSeasonChipRow, activeId);
   }
 
   function renderDashboardError(err) {
@@ -336,13 +368,22 @@
   function loadDashboardSummary() {
     dashboardSummaryEl.replaceChildren(el('p', 'card-caption', '대시보드를 불러오는 중…'));
     var matchType = state.matchType;
-    return fetchDashboardSnapshot(matchType).then(function (data) {
+    var seasonId = dashboardSeasonId;
+    return fetchDashboardSnapshot(matchType, seasonId).then(function (data) {
+      // 응답이 오는 사이 다른 칩을 눌렀으면 늦게 온 이 응답은 버린다.
+      if (matchType !== state.matchType || seasonId !== dashboardSeasonId) return;
+      if (seasonId == null && data.seasons && data.seasons.length) {
+        dashboardSeasons = data.seasons;
+        buildDashboardSeasonChips(dashboardSeasons, data.seasonId);
+        dashboardSeasonFilterGroup.hidden = false;
+      }
       renderDashboardSummary(data);
       var items = (data.ranking || []).map(function (r) { return { ouid: r.ouid, nickname: r.nickname }; });
       items.forEach(function (u) { dashboardTrackedOuids[u.ouid] = true; });
       if (items.length) {
         buildUserChips(items); // 매치타입을 바꿔도 같은 9명이라 멱등 — 다시 그려도 무해하다.
-        loadRecentActivityFeed(items, matchType);
+        // "최근 경기"는 시즌과 무관한 실시간 피드라 현재 시즌 화면에서만 보여준다.
+        if (seasonId == null) loadRecentActivityFeed(items, matchType);
       } else if (!allUsers.length) {
         ensureLiveData().then(function () { buildUserChips(byDisplayOrder(allUsers)); }).catch(function () {});
       }
