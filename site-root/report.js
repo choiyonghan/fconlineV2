@@ -746,6 +746,7 @@
     { label: '승', get: function (s) { return fmt(s.wins); } },
     { label: '무', get: function (s) { return fmt(s.draws); } },
     { label: '패', get: function (s) { return fmt(s.losses); } },
+    { label: '승률', get: function (s) { return fmt1(s.wins * 100 / s.games) + '%'; } },
     { label: '득점', get: function (s) { return fmt1(s.avgGoalsFor); } },
     { label: '득점xG', get: function (s) { return fmt1(s.avgGoalsForXg); } },
     { label: '어시xA', get: function (s) { return fmt1(s.avgXaFor); } },
