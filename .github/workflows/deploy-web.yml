@@ -53,6 +53,11 @@ jobs:
           cp -r apps/web/build/. site/app/
           cp -r site-root/. site/
           cp apps/web/static/favicon.svg site/favicon.svg
+          # Pages는 CSS/JS를 브라우저에 10분(max-age=600) 캐시시킨다 — 배포 직후에도 예전 CSS가
+          # 보였다(2026-12-27). 배포마다 커밋 SHA를 쿼리로 붙여 URL 자체를 바꾼다.
+          v=$(echo "$GITHUB_SHA" | cut -c1-8)
+          sed -i -E "s#(href|src)=\"(report\.css|report-seasons\.js|report\.js|search\.js)\"#\1=\"\2?v=$v\"#g" site/*.html
+          grep -n "?v=$v" site/*.html
 
       - uses: actions/configure-pages@v5
 

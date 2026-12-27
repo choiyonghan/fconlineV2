@@ -5,18 +5,38 @@
 
   /**
    * 유저 칩 맨 앞의 "전체" 가짜 유저 — 기본 선택값(개인별 실시간 리포트 대신 9명 요약
-   * 대시보드를 먼저 보여준다). 백엔드를 전혀 거치지 않고 DASHBOARD_SNAPSHOT_URL_BY_MATCHTYPE
+   * 대시보드를 먼저 보여준다). 백엔드를 전혀 거치지 않고 DASHBOARD_SNAPSHOT_FILE_BY_MATCHTYPE
    * (매일 아침 dashboard-snapshot.yml이 커밋해둔 정적 JSON, CUSTOM/OFFICIAL 각각 별도 파일 —
    * 요청, 2026-09-04 확대)만 읽는다 — 백엔드 콜드 스타트와 무관하게 항상 즉시 뜨는 게 목적.
    * 실제 트래킹 유저 ouid와 절대 겹치지 않는 값이라 buildChips/setActiveChip 등 기존 칩
    * 로직을 그대로 재사용할 수 있다.
    */
   var ALL_OUID = '__ALL__';
-  var DASHBOARD_SNAPSHOT_BASE_URL = 'https://raw.githubusercontent.com/choiyonghan/fconlineV2/main/data/';
-  var DASHBOARD_SNAPSHOT_URL_BY_MATCHTYPE = {
-    CUSTOM: 'https://raw.githubusercontent.com/choiyonghan/fconlineV2/main/data/dashboard-snapshot.json',
-    OFFICIAL: 'https://raw.githubusercontent.com/choiyonghan/fconlineV2/main/data/dashboard-snapshot-official.json'
+  var SNAPSHOT_REPO = 'choiyonghan/fconlineV2';
+  var DASHBOARD_SNAPSHOT_FILE_BY_MATCHTYPE = {
+    CUSTOM: 'dashboard-snapshot.json',
+    OFFICIAL: 'dashboard-snapshot-official.json'
   };
+
+  /**
+   * raw.githubusercontent.com은 .../main/... 경로를 5분 캐시하고 쿼리스트링도 무시한다 — 스냅샷이
+   * 막 커밋돼도 몇 분간 예전 순위가 보였다(2026-12-27). 그래서 main의 최신 커밋 SHA를 먼저 받아
+   * .../{sha}/... 경로로 읽는다(경로가 새로우니 캐시에 안 걸림). GitHub API(비인증 IP당 60회/시간)가
+   * 막히거나 느리면 그냥 main으로 폴백 — 최악이어도 예전처럼 몇 분 늦을 뿐이다.
+   */
+  var snapshotRefPromise = null;
+  function resolveSnapshotRef() {
+    if (!snapshotRefPromise) {
+      var timeout = new Promise(function (resolve) { setTimeout(function () { resolve('main'); }, 2500); });
+      var lookup = fetch('https://api.github.com/repos/' + SNAPSHOT_REPO + '/commits/main',
+        { headers: { Accept: 'application/vnd.github.sha' }, cache: 'no-store' })
+        .then(function (res) { return res.ok ? res.text() : 'main'; })
+        .then(function (sha) { sha = (sha || '').trim(); return /^[0-9a-f]{40}$/.test(sha) ? sha : 'main'; })
+        .catch(function () { return 'main'; });
+      snapshotRefPromise = Promise.race([lookup, timeout]);
+    }
+    return snapshotRefPromise;
+  }
 
   /**
    * "욱식 점수"는 닉네임에 "욱"이 들어가는 두 유저(지린성에사는욱구, 욱냥0I)만의 재미 요소 규칙
@@ -316,9 +336,10 @@
     if (isAll) document.getElementById('page-title').textContent = '전체 유저 요약';
   }
 
-  function dashboardSnapshotUrl(matchType, seasonId) {
-    if (seasonId == null) return DASHBOARD_SNAPSHOT_URL_BY_MATCHTYPE[matchType];
-    return DASHBOARD_SNAPSHOT_BASE_URL + 'dashboard-snapshots/' + matchType.toLowerCase() + '-season-' + seasonId + '.json';
+  function dashboardSnapshotUrl(ref, matchType, seasonId) {
+    var base = 'https://raw.githubusercontent.com/' + SNAPSHOT_REPO + '/' + ref + '/data/';
+    if (seasonId == null) return base + DASHBOARD_SNAPSHOT_FILE_BY_MATCHTYPE[matchType];
+    return base + 'dashboard-snapshots/' + matchType.toLowerCase() + '-season-' + seasonId + '.json';
   }
 
   /** 백엔드를 전혀 거치지 않는다(raw.githubusercontent.com 정적 fetch) — 초기 진입 시 chip
@@ -328,7 +349,8 @@
   function fetchDashboardSnapshot(matchType, seasonId) {
     var key = matchType + '|' + (seasonId == null ? 'current' : seasonId);
     if (!dashboardSnapshotPromiseByKey[key]) {
-      dashboardSnapshotPromiseByKey[key] = fetch(dashboardSnapshotUrl(matchType, seasonId), { cache: 'no-store' })
+      dashboardSnapshotPromiseByKey[key] = resolveSnapshotRef()
+        .then(function (ref) { return fetch(dashboardSnapshotUrl(ref, matchType, seasonId), { cache: 'no-store' }); })
         .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
         .catch(function (err) {
           dashboardSnapshotPromiseByKey[key] = null; // 실패하면 다음 시도 때 재요청할 수 있게 캐시를 비운다
