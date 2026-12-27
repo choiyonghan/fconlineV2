@@ -120,6 +120,9 @@
     flex-wrap: wrap;
   }
   .filter-group { display: flex; align-items: center; gap: 8px; }
+  /* display:flex가 [hidden]의 UA 기본 display:none을 덮어써서, 숨긴 그룹의 라벨("시즌", "사용한 팀")만
+     덩그러니 남아 시즌 메뉴가 두 줄로 보였다 — hidden이면 확실히 감춘다. */
+  .filter-group[hidden] { display: none; }
   .filter-label {
     font-family: var(--font-display);
     font-size: 11px;

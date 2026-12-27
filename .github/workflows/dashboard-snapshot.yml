@@ -10,6 +10,11 @@ name: Build Dashboard Snapshot
 on:
   schedule:
     - cron: '45 0 * * *' # KST 09:45
+  # 하루 1번만 돌면 sync.yml(하루 4번)이 새로 넣은 경기가 다음 날까지 순위에 안 잡혔다
+  # (2026-12-27) — 매치 동기화가 성공적으로 끝날 때마다 바로 이어서 다시 굽는다.
+  workflow_run:
+    workflows: ['Sync Match Data']
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -21,6 +26,8 @@ concurrency:
 
 jobs:
   snapshot:
+    # workflow_run은 동기화가 실패해도 발동하니, 성공했을 때만 돈다(스케줄/수동 실행은 항상).
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -67,5 +74,8 @@ jobs:
             echo "변경 없음 — 커밋 생략"
           else
             git commit -m "chore: 대시보드 스냅샷 갱신 $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            # 동기화 직후 트리거로 insight-snapshot.yml과 시간대가 겹칠 수 있다 — 서로 다른 파일만
+            # 건드리니 먼저 push된 커밋 위로 rebase하면 충돌 없이 올라간다.
+            git pull --rebase
             git push
           fi
