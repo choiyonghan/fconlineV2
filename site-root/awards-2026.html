@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FC ONLINE 2026 어워즈</title>
+<link rel="icon" href="favicon.svg"><meta name="description" content="FC ONLINE 2026 어워즈 — 5명 내전 최종 순위, 유저·선수 부문 시상">
+<style>
+  :root {
+    --bg: #0b1712; --panel: #12241b; --panel-2: #0f1e17; --line: #22382c;
+    --stripe: #0e1c15;
+    --gold: #e8c547; --gold-dim: #4a3d10; --text: #f3f6f1; --muted: #8fa597;
+    --silver: #c9d2d6; --bronze: #cf8f5a; --green: #5fd28a; --red: #f07a6a; --purple: #9aa8ff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg); color: var(--text); overflow: hidden; -webkit-font-smoothing: antialiased;
+    font-family: "Pretendard", "Malgun Gothic", "맑은 고딕", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", system-ui, sans-serif;
+  }
+  #stage { position: fixed; inset: 0; display: grid; place-items: center; }
+  .deck { width: min(100vw, calc(100vh * 16 / 9)); height: min(100vh, calc(100vw * 9 / 16)); position: relative; container-type: size; overflow: hidden;
+    background: repeating-linear-gradient(90deg, var(--bg) 0 8cqw, var(--stripe) 8cqw 16cqw); }
+  .slide { position: absolute; inset: 0; padding: 4.2cqh 4.6cqh 6.4cqh; display: flex; flex-direction: column;
+    opacity: 0; visibility: hidden; transition: opacity .3s ease; font-size: 2.1cqh; }
+  .slide.active { opacity: 1; visibility: visible; }
+  .muted { color: var(--muted); font-weight: 400; }
+  .hl { color: var(--gold); }
+  .pos { color: var(--green); } .neg { color: var(--red); }
+  .tag { display: inline-block; font-size: .72em; font-weight: 700; padding: .15em .5em; border: 1px solid var(--gold-dim);
+    border-radius: .4em; color: var(--gold); vertical-align: middle; letter-spacing: .02em; background: rgba(232,197,71,.08); }
+
+  /* 센터서클 장식 */
+  .pitch .circle { position: absolute; right: -14cqh; top: 50%; width: 70cqh; height: 70cqh; border: .35cqh solid rgba(243,246,241,.08);
+    border-radius: 50%; transform: translateY(-50%); pointer-events: none; }
+  .pitch .circle::after { content: ""; position: absolute; left: 50%; top: -30cqh; bottom: -30cqh; border-left: .35cqh solid rgba(243,246,241,.08); }
+
+  /* 표지 */
+  .cover { justify-content: center; }
+  .cover-kicker { color: var(--muted); letter-spacing: .45em; font-size: 2.2cqh; }
+  .cover-title { font-size: 15cqh; font-weight: 900; line-height: .98; margin: 1.6cqh 0 2.4cqh; letter-spacing: -.01em; }
+  .cover-title span { color: var(--gold); font-size: .62em; }
+  .cover-rule { width: 62%; height: .55cqh; background: linear-gradient(90deg, var(--gold), transparent); margin-bottom: 2.6cqh; }
+  .cover-sub { color: var(--gold); font-size: 2.6cqh; letter-spacing: .04em; }
+  .cover-stats { display: flex; gap: 5.4cqh; margin-top: 6cqh; flex-wrap: wrap; }
+  .cover-stats .v { font-size: 5.6cqh; font-weight: 800; color: var(--text); line-height: 1; font-variant-numeric: tabular-nums; }
+  .cover-stats .k { font-size: 1.9cqh; color: var(--muted); margin-top: .9cqh; }
+
+  /* 섹션 */
+  .section { justify-content: center; }
+  .section .count { color: var(--gold); letter-spacing: .28em; font-size: 2.2cqh; font-weight: 700; }
+  .section .bar { width: 10cqh; height: .6cqh; background: var(--gold); margin: 2.4cqh 0; }
+  .section h2 { font-size: 10cqh; font-weight: 900; }
+  .section p { color: var(--muted); font-size: 2.6cqh; margin-top: 1.6cqh; }
+
+  /* 공통 헤더 */
+  .head { display: flex; align-items: flex-start; gap: 2cqh; }
+  .head h2 { font-size: 5.4cqh; font-weight: 800; line-height: 1.15; }
+  .head .basis { color: var(--muted); font-size: 2cqh; margin-top: .8cqh; }
+  .counter { margin-left: auto; color: var(--gold); font-weight: 700; font-size: 2.3cqh; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .rule { height: 2px; background: var(--line); margin: 2cqh 0; }
+
+  /* 순위 슬라이드 */
+  .rankslide { flex-direction: row; gap: 4cqh; align-items: stretch; }
+  .rank-left { width: 30cqh; flex: none; display: flex; flex-direction: column; justify-content: center; align-items: center;
+    border-radius: 1.6cqh; border: 2px solid var(--line); background: var(--panel-2); }
+  .rk-num { font-size: 34cqh; font-weight: 900; line-height: .85; font-variant-numeric: tabular-nums; }
+  .rk-label { letter-spacing: .4em; font-size: 2cqh; font-weight: 700; margin-top: 2cqh; color: var(--muted); }
+  .rank-left.g { border-color: var(--gold); background: radial-gradient(circle at 50% 35%, rgba(232,197,71,.25), var(--panel-2) 70%); }
+  .rank-left.g .rk-num, .rank-left.g .rk-label { color: var(--gold); }
+  .rank-left.s .rk-num { color: var(--silver); } .rank-left.s { border-color: rgba(201,210,214,.5); }
+  .rank-left.b .rk-num { color: var(--bronze); } .rank-left.b { border-color: rgba(207,143,90,.5); }
+  .rank-left.p .rk-num { color: var(--muted); }
+  .r5 .rank-left { border-color: rgba(240,122,106,.45); } .r5 .rk-num { color: var(--red); }
+  .rank-right { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .rk-name { font-size: 8.4cqh; font-weight: 900; line-height: 1.05; }
+  .r1 .rk-name { color: var(--gold); }
+  .rk-acct { color: var(--muted); font-size: 2.2cqh; margin-top: .6cqh; }
+  .rk-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1.4cqh; margin-top: 3.4cqh; }
+  .rk-stats > div { background: var(--panel); border: 1px solid var(--line); border-radius: 1cqh; padding: 2cqh 1.6cqh 1.7cqh; }
+  .rk-stats .v { font-size: 4cqh; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .rk-stats .k { font-size: 1.75cqh; color: var(--muted); margin-top: .7cqh; }
+  .vs-row { display: flex; gap: 1.4cqh; margin-top: 1.6cqh; }
+  .vs { flex: 1; border-radius: .9cqh; padding: 1.4cqh 1.6cqh; border: 1px solid var(--line); background: var(--panel-2); }
+  .vs .vk { display: block; font-size: 1.8cqh; color: var(--muted); }
+  .vs .vv { font-size: 3.2cqh; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .vs.up { border-color: rgba(95,210,138,.45); } .vs.up .vv { color: var(--green); }
+  .vs.down { border-color: rgba(240,122,106,.4); } .vs.down .vv { color: var(--red); }
+  .facts { list-style: none; display: flex; flex-direction: column; gap: 1.2cqh; margin: 3cqh 0 2.4cqh; font-size: 2.7cqh; color: var(--silver); }
+  .facts li::before { content: "▸ "; color: var(--gold); }
+
+  /* 한줄평 */
+  .comment { margin-top: auto; background: #1d1909; border: 1px solid var(--gold-dim); border-radius: 1cqh; padding: 1.6cqh 2.4cqh; }
+  .comment .label { color: var(--gold); font-size: 1.7cqh; font-weight: 700; margin-bottom: .7cqh; }
+  .comment .body { color: #f1e7c9; font-size: 2.5cqh; line-height: 1.5; font-weight: 500; }
+  .comment.slim { padding: 1.1cqh 2cqh; } .comment.slim .body { font-size: 2.1cqh; }
+
+  /* 1등 / 5등 특별 한줄평 */
+  .special { justify-content: center; padding-left: 9cqh; padding-right: 9cqh; }
+  .special .sp-kicker { font-size: 2.4cqh; letter-spacing: .3em; font-weight: 700; }
+  .special .sp-name { font-size: 13cqh; font-weight: 900; line-height: 1; margin-top: 2cqh; }
+  .special .sp-head { font-size: 3cqh; font-weight: 700; margin-top: 1.2cqh; }
+  .special blockquote { margin-top: 4cqh; font-size: 3.4cqh; line-height: 1.6; font-weight: 500; padding-left: 3cqh; border-left: .7cqh solid; max-width: 140cqh; }
+  .special.gold { background: radial-gradient(ellipse at 20% 30%, rgba(232,197,71,.18), transparent 60%); }
+  .special.gold .sp-kicker, .special.gold .sp-name { color: var(--gold); } .special.gold blockquote { border-color: var(--gold); color: #f6edcf; }
+  .special.red { background: radial-gradient(ellipse at 20% 30%, rgba(240,122,106,.16), transparent 60%); }
+  .special.red .sp-kicker, .special.red .sp-name { color: var(--red); } .special.red blockquote { border-color: var(--red); color: #f6dcd7; }
+  .special .sp-head { color: var(--muted); }
+
+  /* 시상대 */
+  .podium { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 1.3cqh; }
+  .prow { display: flex; align-items: center; gap: 2.2cqh; background: var(--panel-2); border: 1px solid var(--line); border-radius: 1cqh; padding: 1.5cqh 2.8cqh; }
+  .prow .medal { font-size: 3.6cqh; line-height: 1; }
+  .prow .pw { min-width: 0; }
+  .prow .who { font-size: 2.8cqh; font-weight: 800; }
+  .prow .owner { font-size: 1.8cqh; color: var(--muted); margin-top: .3cqh; }
+  .prow .detail { margin-left: auto; color: var(--silver); font-size: 2.1cqh; text-align: right; font-variant-numeric: tabular-nums; }
+  .prow.lead { background: var(--panel); border: 2px solid var(--gold); padding: 2.4cqh 3cqh; box-shadow: 0 0 4cqh rgba(232,197,71,.12); }
+  .prow.lead .medal { font-size: 6.4cqh; }
+  .prow.lead .who { font-size: 4.4cqh; }
+  .prow.lead .detail { color: var(--gold); font-size: 2.5cqh; }
+  .prow.s .who { color: var(--silver); } .prow.b .who { color: var(--bronze); }
+  .podium.solo .prow.lead { padding: 4cqh 3.4cqh; }
+
+  /* 표 */
+  table { width: 100%; border-collapse: collapse; font-size: 2.1cqh; font-variant-numeric: tabular-nums; }
+  th, td { padding: 1.1cqh .7cqh; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
+  th { color: var(--gold); background: var(--panel); font-weight: 700; font-size: 1.8cqh; }
+  td.name, th.name { text-align: left; padding-left: 1.4cqh; }
+  td.rank { font-weight: 800; color: var(--muted); }
+  tr.top td { font-weight: 700; }
+  tr.mg td.rank { color: var(--gold); } tr.ms td.rank { color: var(--silver); } tr.mb td.rank { color: var(--bronze); }
+  table.ballon td, table.ballon th { padding: .78cqh .7cqh; }
+  table.same { font-size: 1.95cqh; } table.same td, table.same th { padding: .62cqh .7cqh; }
+  table.same td.note, table.same th.note { text-align: left; color: var(--silver); white-space: normal; }
+  table.same tr.grp td { border-top: 2px solid var(--line); }
+  .foot-note { color: var(--muted); font-size: 1.8cqh; margin-top: 1.6cqh; line-height: 1.5; }
+  .h2h td.cell { font-weight: 700; font-size: 2.3cqh; padding: 1.5cqh .6cqh; }
+  .h2h td.cell span { display: block; font-size: 1.6cqh; font-weight: 400; opacity: .85; margin-top: .2cqh; }
+  .h2h th.name { color: var(--text); background: var(--panel); font-size: 2.1cqh; }
+  .h2h .hi { background: rgba(95,210,138,.16); color: #c9f3d8; } .h2h .lo { background: rgba(240,122,106,.14); color: #f8d0c9; }
+  .h2h .mid { background: rgba(255,255,255,.03); }
+  .h2h td.self { background: repeating-linear-gradient(45deg, transparent 0 .8cqh, var(--line) .8cqh .95cqh); }
+
+  /* 팀별 에이스 */
+  .aces { flex: 1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 1.4cqh; align-content: center; }
+  .ace { background: var(--panel); border: 1px solid var(--line); border-radius: 1.2cqh; padding: 2.2cqh 1.8cqh; display: flex; flex-direction: column; gap: 1cqh; }
+  .ace .owner { color: var(--gold); font-weight: 800; font-size: 2.2cqh; }
+  .ace .who { font-size: 2.6cqh; font-weight: 800; line-height: 1.3; }
+  .ace .detail { color: var(--silver); font-size: 1.8cqh; line-height: 1.45; }
+
+  /* 기준 */
+  .notes { display: grid; grid-template-columns: 17cqh 1fr; gap: 1.7cqh 2.6cqh; }
+  .notes dt { color: var(--gold); font-weight: 700; font-size: 2.2cqh; }
+  .notes dd { color: var(--silver); font-size: 2.1cqh; line-height: 1.5; }
+  .outro { margin-top: auto; font-size: 4.6cqh; font-weight: 900; color: var(--gold); }
+
+  /* 하단 바 */
+  .footbar { position: absolute; left: 0; right: 0; bottom: 0; height: 3.6cqh; background: rgba(18,36,27,.92); display: flex; align-items: center;
+    padding: 0 3cqh; font-size: 1.6cqh; color: var(--muted); }
+  .footbar .right { margin-left: auto; }
+  .footbar .back { color: var(--gold); text-decoration: none; font-weight: 700; }
+  .footbar .back:hover { text-decoration: underline; }
+  .footbar .sep { margin: 0 1.2cqh; }
+
+  #progress { position: fixed; top: 0; left: 0; height: 3px; background: var(--gold); z-index: 20; transition: width .25s ease; }
+  #ovbtn { position: fixed; top: 10px; left: 12px; z-index: 26; background: rgba(18,36,27,.92); color: var(--gold); border: 1px solid var(--line);
+    border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+  #overview { position: fixed; inset: 0; background: rgba(6,12,9,.97); z-index: 30; overflow-y: auto; padding: 3vh 3vw; display: none; }
+  #overview.open { display: block; }
+  #overview h3 { font-size: 22px; margin-bottom: 4px; }
+  #overview .hint { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 11px 13px; cursor: pointer; transition: border-color .15s, transform .15s; }
+  .card:hover { border-color: var(--gold); transform: translateY(-2px); }
+  .card .t { font-weight: 700; font-size: 13px; } .card .w { color: var(--gold); font-size: 12px; margin-top: 5px; }
+  #help { position: fixed; top: 10px; right: 12px; z-index: 25; color: var(--muted); font-size: 11px; background: rgba(11,23,18,.85);
+    padding: 5px 9px; border-radius: 6px; border: 1px solid var(--line); transition: opacity .6s ease; }
+  #help.gone { opacity: 0; pointer-events: none; }
+  @media (max-width: 640px) { #help { display: none; } }
+  @media (prefers-reduced-motion: reduce) { .slide { transition: none; } }
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<div id="stage"><div class="deck" id="deck"></div></div>
+<div id="overview"></div>
+<button id="ovbtn" type="button">전체보기</button>
+<div id="help">← → 이동 · O 전체보기 · F 전체화면</div>
+<script>
+const D = {"period":"2026.07.23 – 12.29","totals":{"people":5,"customGames":1402,"customGoals":6872,"officialGames":1293},"ranking":[{"rank":1,"name":"설동민","accounts":"D로쏘네리 + 아기블루스","games":620,"w":405,"d":120,"l":95,"wp":65.3,"gf":1772,"ga":991,"bal":1.88,"offWp":47.8,"offG":186,"vs":{"최용한":"39-20-23","김상기":"6-3-5","김정현":"93-34-29","전승욱":"267-63-38"},"facts":["경기당 실점 1.60 (유일한 1점대)","8월 이후 월간 승률 매달 60% 이상","공식 186경기 47.8%"],"comment":"네 명 전원 상대로 상대전적 우위. 이견 받지 않습니다."},{"rank":2,"name":"최용한","accounts":"내혀를가져가 + 내눈을가져가","games":432,"w":264,"d":72,"l":96,"wp":61.1,"gf":1556,"ga":978,"bal":1.93,"offWp":47,"offG":417,"vs":{"설동민":"23-20-39","김상기":"29-7-13","김정현":"17-3-2","전승욱":"195-42-42"},"facts":["경기당 3.60골 · 결정력 47.3% 모두 1위","시즌 최장 20연승","상대균형 승점은 1위(1.93)"],"comment":"득점 1위, 결정력 1위, 20연승. 다 1등인데 동민이 상대 23승 39패라 2등."},{"rank":3,"name":"김상기","accounts":"서울쥐","games":219,"w":100,"d":43,"l":76,"wp":45.7,"gf":580,"ga":524,"bal":1.48,"offWp":41.3,"offG":92,"vs":{"설동민":"5-3-6","최용한":"13-7-29","김정현":"6-3-2","전승욱":"76-30-39"},"facts":["다섯 명 중 경기 수 최소","정현이 상대 6승 2패","골대 강타 64회"],"comment":"제일 적게 뛰고 알차게 이긴 효율형. 골대만 64번 안 맞았어도."},{"rank":4,"name":"김정현","accounts":"ST반니스텔로이","games":465,"w":198,"d":82,"l":185,"wp":42.6,"gf":1111,"ga":1039,"bal":0.99,"offWp":28.6,"offG":7,"vs":{"설동민":"29-34-93","최용한":"2-3-17","김상기":"2-3-6","전승욱":"165-42-69"},"facts":["패스 성공률 90.9% · 점유율 53.9% 1위","12월 승률 52.7% (연중 최고)","팀 골의 43.6%가 반니스텔로이"],"comment":"공은 제일 오래 갖고 있는데 골은 반니만 넣는다. 12월 반등은 진짜다."},{"rank":5,"name":"전승욱","accounts":"지린성에사는욱구 + 욱냥0I","games":1068,"w":188,"d":177,"l":703,"wp":17.6,"gf":1853,"ga":3373,"bal":0.75,"offWp":36.5,"offG":591,"vs":{"설동민":"38-63-267","최용한":"42-42-195","김상기":"39-30-76","김정현":"69-42-165"},"facts":["내전 1,068경기 (2위의 1.7배)","최장 18연패","공식전 216승은 1위"],"comment":"모두의 승률 뒤에는 이 사람이 있었다."}],"specialComments":{"first":{"name":"설동민","headline":"2026 챔피언","body":"620경기 405승. 네 명 전원에게 상대전적 우위, 경기당 실점 1.60, 8월부터 12월까지 월간 승률이 한 번도 60% 밑으로 안 내려갔다. 계정을 두 개 쓰는 이유가 궁금했는데, 하나로는 이길 상대가 모자라서였다."},"last":{"name":"전승욱","headline":"2026 꼴찌, 그리고 출석왕","body":"1,068경기 703패. 진 경기만 세도 설동민의 전체 경기 수(620)보다 많고, 혼자 뛴 내전이 2위와 3위를 합친 것보다 많다. 18연패 다음 날에도 접속했다. 실력은 꼴찌, 출석은 1등, 낭만은 명예의 전당."}},"h2hOrder":["설동민","최용한","김상기","김정현","전승욱"],"userAwards":[{"id":"gpg","icon":"⚽","title":"득점력상","basis":"내전 경기당 득점","rows":[{"who":"최용한","detail":"경기당 3.60골 · 결정력 47.3%"},{"who":"설동민","detail":"경기당 2.86골"},{"who":"김상기","detail":"경기당 2.65골"}],"comment":"슛 두 번에 한 골. 골키퍼 입장에선 재난 문자."},{"id":"wall","icon":"🧱","title":"철벽상","basis":"내전 경기당 실점 (적을수록)","rows":[{"who":"설동민","detail":"경기당 1.60실점"},{"who":"김정현","detail":"경기당 2.23실점"},{"who":"최용한","detail":"경기당 2.26실점"}],"comment":"공격은 옵션, 수비는 기본값. 2위와 0.6골 차이."},{"id":"winstreak","icon":"🔥","title":"최장 연승상","basis":"내전 연속 승리","rows":[{"who":"최용한","detail":"20연승 · 11.17 – 11.24"},{"who":"설동민","detail":"13연승 · 10.29 – 11.03"},{"who":"김정현","detail":"9연승 · 10.21 – 10.22"}],"comment":"일주일 동안 지는 법을 까먹었던 남자."},{"id":"pass","icon":"🎯","title":"패스마스터상","basis":"내전 패스 성공률","rows":[{"who":"김정현","detail":"90.9% · 점유율 53.9%"},{"who":"설동민","detail":"89.8%"},{"who":"최용한","detail":"86.5%"}],"comment":"공은 제일 오래 갖고 있는데 결과는 4위. 티키타카의 모순."},{"id":"growth","icon":"📈","title":"성장상","basis":"내전 월간 승률 9월 → 12월","rows":[{"who":"김정현","detail":"31.3% → 52.7% (+21.4%p)"},{"who":"김상기","detail":"37.5% → 50.0% (+12.5%p)"},{"who":"설동민","detail":"63.6% → 63.9% (+0.3%p)"}],"comment":"하반기 반등 1위. 내년 다크호스 예약. 동민이는 성장할 데가 없어서 3위."},{"id":"marathon","icon":"⏱️","title":"최장플레이상","basis":"한 번 앉아서 쉬지 않고 한 세션 (30분 넘게 쉬면 끊김)","rows":[{"who":"설동민","detail":"4시간 00분 · 21경기 · 7.25 17:10 – 21:10"},{"who":"전승욱","detail":"3시간 29분 · 18경기 · 12.6 14:36 – 18:05"},{"who":"김정현","detail":"3시간 29분 · 16경기 · 12.28 19:18 – 22:47"}],"comment":"토요일 저녁 4시간 21경기. 저녁밥은 드셨는지."},{"id":"marathonloss","icon":"🫠","title":"최장플레이패배상","basis":"한 세션에서 가장 많이 진 기록","rows":[{"who":"전승욱","detail":"17패 · 18경기 1승 · 12.6 14:36 – 18:05"},{"who":"김정현","detail":"10패 · 16경기 4승 · 12.28 19:18 – 22:47"},{"who":"설동민","detail":"7패 · 13경기 4승 · 11.21 19:42 – 22:18"}],"comment":"3시간 29분 동안 1승 17패. 최장플레이상 은메달과 같은 날, 같은 세션이다. 오래 한 이유가 이기고 끝내려고였다."},{"id":"post","icon":"🥅","title":"골대 저주상","basis":"경기당 골대 강타","rows":[{"who":"김상기","detail":"64회 · 경기당 0.21회"},{"who":"설동민","detail":"120회 · 경기당 0.15회"},{"who":"김정현","detail":"64회 · 경기당 0.14회"}],"comment":"골대만 안 맞았어도 2위였다는 주장, 일단 들어는 드림."},{"id":"longshot","icon":"🚀","title":"중거리포상","basis":"박스 밖 득점 비율","rows":[{"who":"김상기","detail":"14.2%"},{"who":"전승욱","detail":"13.5%"},{"who":"김정현","detail":"10.2%"}],"comment":"박스 안까지 들어가기 귀찮은 사람."},{"id":"collector","icon":"🃏","title":"카드 콜렉터상","basis":"경기당 사용한 선수카드 종류","rows":[{"who":"김상기","detail":"311경기 · 190종 (경기당 0.61)"},{"who":"최용한","detail":"849경기 · 157종 (0.18)"},{"who":"설동민","detail":"806경기 · 134종 (0.17)"}],"comment":"스쿼드가 아니라 전시회. 같은 선수 두 번 보기 힘들다."},{"id":"oneclub","icon":"🤝","title":"원클럽맨상","basis":"경기당 사용한 선수카드 종류 (적을수록)","rows":[{"who":"김정현","detail":"472경기 · 50종 (경기당 0.11)"},{"who":"전승욱","detail":"1,659경기 · 254종 (0.15)"},{"who":"설동민","detail":"806경기 · 134종 (0.17)"}],"comment":"상기가 카드 190장 돌릴 때 반니 하나 믿고 간 의리."},{"id":"attendance","icon":"📅","title":"개근상","basis":"내전 + 공식 경기 수","rows":[{"who":"전승욱","detail":"1,659경기"},{"who":"최용한","detail":"849경기"},{"who":"설동민","detail":"806경기"}],"comment":"2위보다 두 배 가까이 뛰었다. 이 판의 진짜 운영자."},{"id":"officialwins","icon":"🏟️","title":"공식전 다승왕","basis":"공식경기 승리 수","rows":[{"who":"전승욱","detail":"216승 · 591경기"},{"who":"최용한","detail":"196승 · 417경기"},{"who":"설동민","detail":"89승 · 186경기"}],"comment":"승률은 묻지 마세요. 승수가 1등입니다."},{"id":"header","icon":"🗣️","title":"헤딩왕","basis":"헤딩 득점","rows":[{"who":"전승욱","detail":"646골 · 본인 골의 19.8%"},{"who":"최용한","detail":"375골"},{"who":"설동민","detail":"341골"}],"comment":"발보다 머리가 정확한 사람."},{"id":"red","icon":"🟥","title":"레드카드상","basis":"내전 퇴장 수","rows":[{"who":"전승욱","detail":"28회"},{"who":"설동민","detail":"9회"},{"who":"최용한","detail":"8회"}],"comment":"지면 태클이 거칠어진다. 데이터가 그렇게 말한다."},{"id":"losestreak","icon":"🥀","title":"최장 연패상","basis":"내전 연속 패배","rows":[{"who":"전승욱","detail":"18연패 · 8.14 – 8.22"},{"who":"김정현","detail":"7연패 · 10.30 – 10.31"},{"who":"최용한 · 김상기","detail":"5연패 (공동)"}],"comment":"9일 동안 한 번도 안 이겼는데 다음 날 또 접속. 이게 낭만."},{"id":"owl","icon":"🦉","title":"올빼미상","basis":"새벽 0–6시 경기 수","rows":[{"who":"전승욱","detail":"111경기"},{"who":"설동민","detail":"28경기"},{"who":"김정현","detail":"26경기"}],"comment":"새벽 3시 패배는 두 배로 아프다. 최용한은 0경기, 모범생."},{"id":"blowout","icon":"💥","title":"학살상","basis":"최다 점수차 승리","rows":[{"who":"최용한","detail":"9 : 1 vs 전승욱 · 10.10"},{"who":"최용한","detail":"8 : 0 vs 전승욱 · 7.23"},{"who":"김상기","detail":"8 : 0 vs 전승욱 · 8.8"}],"comment":"시상대 세 칸의 피해자가 전원 동일인. 우정에도 자비는 없다."},{"id":"pad","icon":"🎮","title":"장비 탓 금지상","basis":"컨트롤러별 승률","rows":[{"who":"전승욱","detail":"공식 키보드 40.7% → 패드 26.3% · 내전 19.3% → 15.0%"}],"comment":"패드는 죄가 없다. 아니, 있을지도."}],"ballon":[{"name":"마커스 래시포드","season":"25 UCL","owner":"최용한","apps":416,"g":380,"a":274,"rt":8.1},{"name":"뤼트 반니스텔로이","season":"FAC","owner":"김정현","apps":429,"g":492,"a":102,"rt":7.66},{"name":"로멜루 루카쿠","season":"WS","owner":"최용한","apps":286,"g":274,"a":163,"rt":8.02},{"name":"두샨 블라호비치","season":"25 UCL","owner":"설동민","apps":291,"g":270,"a":82,"rt":7.65},{"name":"조지 베스트","season":"NO7","owner":"최용한","apps":227,"g":192,"a":151,"rt":7.69},{"name":"로빈 반페르시","season":"FAC","owner":"최용한","apps":211,"g":202,"a":117,"rt":8.05},{"name":"지네딘 지단","season":"WS","owner":"김정현","apps":433,"g":176,"a":120,"rt":7.11},{"name":"K. 일디즈","season":"25DP","owner":"설동민","apps":266,"g":171,"a":122,"rt":7.51},{"name":"조지 베스트","season":"WB","owner":"최용한","apps":179,"g":138,"a":127,"rt":7.68},{"name":"주앙 페드루","season":"26 TOTS","owner":"전승욱","apps":307,"g":152,"a":86,"rt":6.88}],"ballonComment":"래시포드가 공격포인트 654로 수상. TOP 10 중 5장이 최용한 카드다. 득점 1위 반니(492골)는 도움에서 밀려 2위.","playerAwards":[{"id":"goldenboot","icon":"👟","title":"골든부트","basis":"총 득점","rows":[{"name":"뤼트 반니스텔로이","season":"FAC","owner":"김정현","detail":"492골 · 429경기 · 경기당 1.15"},{"name":"마커스 래시포드","season":"25 UCL","owner":"최용한","detail":"380골 · 416경기"},{"name":"로멜루 루카쿠","season":"WS","owner":"최용한","detail":"274골 · 286경기"}],"comment":"닉네임이 ST반니스텔로이인 데는 이유가 있었다. 팀 골의 43.6%, 사실상 원맨팀."},{"id":"assist","icon":"🅰️","title":"도움왕","basis":"총 도움","rows":[{"name":"마커스 래시포드","season":"25 UCL","owner":"최용한","detail":"274도움"},{"name":"로멜루 루카쿠","season":"WS","owner":"최용한","detail":"163도움"},{"name":"조지 베스트","season":"NO7","owner":"최용한","detail":"151도움"}],"comment":"금은동 전부 최용한. 시상식이 아니라 사내 표창."},{"id":"rating","icon":"⭐","title":"최고 평점","basis":"평균 평점 · 50경기 이상","rows":[{"name":"빅토르 요케레스","season":"26UP","owner":"최용한","detail":"8.39 · 80경기 102골"},{"name":"즐라탄","season":"UC","owner":"김상기","detail":"8.24 · 54경기 87골"},{"name":"차범근","season":"FAC","owner":"최용한","detail":"8.21 · 74경기 70골"}],"comment":"늦게 합류해서 제일 잘한 신입. 차붐은 FAC 카드로 레전드 인증."},{"id":"efficiency","icon":"🎯","title":"효율왕","basis":"경기당 득점 · 50경기 이상","rows":[{"name":"즐라탄","season":"UC","owner":"김상기","detail":"경기당 1.61골 · 54경기 87골"},{"name":"빅토르 요케레스","season":"26UP","owner":"최용한","detail":"경기당 1.28골"},{"name":"즐라탄","season":"WS","owner":"설동민","detail":"경기당 1.17골"}],"comment":"190장 돌린 상기 스쿼드에서 유일하게 정착한 사나이. 즐라탄은 누가 써도 즐라탄."},{"id":"gloves","icon":"🧤","title":"골든글러브","basis":"총 선방","rows":[{"name":"딘 헨더슨","season":"LOL","owner":"최용한","detail":"852선방 · 281경기"},{"name":"티보 쿠르투아","season":"TC","owner":"전승욱","detail":"796선방 · 291경기"},{"name":"페터 슈마이켈","season":"HOT","owner":"전승욱","detail":"568선방 · 187경기"}],"comment":"전승욱 골키퍼 둘이 2·3위. 많이 맞아서 많이 막은 케이스."},{"id":"spider","icon":"🕷️","title":"거미손상","basis":"출전 시 경기당 실점 · GK 100경기 이상","rows":[{"name":"잔루이지 돈나룸마","season":"26 TOTS","owner":"설동민","detail":"1.57실점 · 119경기"},{"name":"잔루이지 부폰","season":"BTB","owner":"설동민","detail":"1.69실점 · 147경기"},{"name":"잔루이지 부폰","season":"MC","owner":"설동민","detail":"1.70실점 · 115경기"}],"comment":"금은동 전부 설동민, 전부 잔루이지. 철벽상의 비밀이 여기 있었다."},{"id":"wallplayer","icon":"🧱","title":"통곡의 벽","basis":"출전 시 경기당 실점 · 필드 수비 100경기 이상","rows":[{"name":"W. 자이르-에머리","season":"26 TOTS","owner":"설동민","detail":"1.56실점 · 112경기"},{"name":"누누 멘데스","season":"25 UCL","owner":"설동민","detail":"1.57실점 · 119경기"},{"name":"마르키뉴스","season":"25 UCL","owner":"설동민","detail":"1.57실점 · 119경기"}],"comment":"여기도 설동민 독식. 동민이 수비진은 누가 들어가도 벽이 된다."},{"id":"tackle","icon":"🦵","title":"살신성인상","basis":"총 태클","rows":[{"name":"마르셀 드사이","season":"CH","owner":"전승욱","detail":"520태클 · 426경기 · 평점 5.80"},{"name":"리오 퍼디난드","season":"WG","owner":"최용한","detail":"500태클 · 468경기"},{"name":"조르조 키엘리니","season":"WS","owner":"설동민","detail":"461태클 · 345경기"}],"comment":"태클은 제일 많이 했는데 출전 시 실점도 2.97. 막을 게 너무 많았다."},{"id":"apps","icon":"🏃","title":"혹사상","basis":"최다 출전","rows":[{"name":"프랭크 램파드","season":"26FSL","owner":"전승욱","detail":"574경기 · 91골 97도움"},{"name":"리오 퍼디난드","season":"WG","owner":"최용한","detail":"468경기"},{"name":"지네딘 지단","season":"WS","owner":"김정현","detail":"433경기"}],"comment":"노동법 위반 소지 있음. 휴가 좀 보내주세요."},{"id":"flop","icon":"💸","title":"먹튀상","basis":"최저 평점 · 50경기 이상","rows":[{"name":"이선 암파두","season":"26UP","owner":"전승욱","detail":"5.72 · 193경기 0골 0도움"},{"name":"칼리두 쿨리발리","season":"SPT","owner":"전승욱","detail":"5.77 · 162경기"},{"name":"사미르 한다노비치","season":"HOT","owner":"전승욱","detail":"5.77 · 112경기"}],"comment":"금은동 전부 전승욱. 193경기 공격포인트 0인데 다음 경기도 선발이다."}],"aces":[{"owner":"설동민","name":"두샨 블라호비치","season":"25 UCL","detail":"291경기 270골 82도움 · 출전 시 승률 62.9%"},{"owner":"최용한","name":"마커스 래시포드","season":"25 UCL","detail":"416경기 380골 274도움 · 평점 8.10"},{"owner":"김상기","name":"즐라탄","season":"UC","detail":"54경기 87골 · 평점 8.24"},{"owner":"김정현","name":"뤼트 반니스텔로이","season":"FAC","detail":"429경기 492골 · 팀 골의 43.6%"},{"owner":"전승욱","name":"주앙 페드루","season":"26 TOTS","detail":"307경기 152골 86도움 · 출전 시 승률 18.9%"}],"acesComment":"혼자 열심히 한 주앙 페드루에게 위로를. 팀이 안 따라줬을 뿐이다.","samePlayer":[[{"name":"데이비드 베컴","rows":[{"season":"WB","owner":"최용한","apps":263,"g":53,"a":89,"rt":7.1,"note":"크로스 장인 버전"},{"season":"EVO-CU","owner":"김정현","apps":209,"g":43,"a":58,"rt":6.79,"note":"진화했는데 평점은 더 낮다"}]},{"name":"조지 베스트","rows":[{"season":"NO7","owner":"최용한","apps":227,"g":192,"a":151,"rt":7.69,"note":"한 사람이 두 시즌을 다 굴렸다"},{"season":"WB","owner":"최용한","apps":179,"g":138,"a":127,"rt":7.68,"note":"평점 차 0.01, 시즌보다 감독빨"}]},{"name":"즐라탄","rows":[{"season":"SPT","owner":"전승욱","apps":163,"g":131,"a":47,"rt":7.5,"note":"골 수 최다, 승률은 25.8%"},{"season":"UC","owner":"김상기","apps":54,"g":87,"a":14,"rt":8.24,"note":"경기당 1.61골, 효율왕"},{"season":"WS","owner":"설동민","apps":60,"g":70,"a":27,"rt":8.01,"note":"출전 시 승률 65.0%"},{"season":"WS","owner":"김상기","apps":42,"g":59,"a":12,"rt":8.07,"note":"같은 WS, 골은 적고 평점은 높다"}]}],[{"name":"안드리 셰우첸코","rows":[{"season":"26FSL","owner":"전승욱","apps":207,"g":131,"a":61,"rt":7.32,"note":"승욱이 팀 공동 2위 득점"},{"season":"WG","owner":"전승욱","apps":148,"g":98,"a":31,"rt":7.12,"note":"셰우첸코만 두 장, 진심인 편"},{"season":"NO7","owner":"설동민","apps":98,"g":74,"a":29,"rt":7.46,"note":"출전 시 승률 57.1%"},{"season":"25FSL","owner":"설동민","apps":78,"g":49,"a":24,"rt":7.49,"note":"동민이도 두 장, 인기 투표 1위"}]},{"name":"뤼트 반니스텔로이","rows":[{"season":"FAC","owner":"김정현","apps":429,"g":492,"a":102,"rt":7.66,"note":"골든부트"},{"season":"WG","owner":"전승욱","apps":72,"g":66,"a":11,"rt":7.64,"note":"평점은 같은데 골은 7분의 1"}]},{"name":"로멜루 루카쿠","rows":[{"season":"WS","owner":"최용한","apps":286,"g":274,"a":163,"rt":8.02,"note":"득점·도움 팀 2위"},{"season":"WS","owner":"전승욱","apps":99,"g":89,"a":42,"rt":7.64,"note":"같은 카드, 승률 49% vs 24%"}]},{"name":"델피에로","rows":[{"season":"EVO-CU","owner":"설동민","apps":168,"g":65,"a":90,"rt":7.39,"note":"진화 후 평점 +0.38"},{"season":"CU","owner":"설동민","apps":173,"g":55,"a":58,"rt":7.01,"note":"진화시킨 보람이 있었다"}]}]],"notes":[["기간","2026-07-23(기록 수집 시작) ~ 2026-12-29. 정상 종료(matchEndType=0) 경기만 셌다."],["순위 기준","5명끼리 붙은 친선 내전 승률. 상대균형 승점(상대별 경기당 승점의 평균)과 맞대결을 함께 봤다."],["제외","탈퇴한 프란체스co토티와의 경기, 같은 사람의 본·부계정끼리 붙은 경기."],["계정 합산","설동민 = D로쏘네리 + 아기블루스 · 최용한 = 내눈을가져가 + 내혀를가져가 · 전승욱 = 지린성에사는욱구 + 욱냥0I"],["선수 부문","내전 + 공식 합산, 벤치 제외. 사용한 사람 × 카드 시즌별로 따로 세고, 같은 시즌 카드의 강화 등급은 합쳤다."],["세션","앞 경기와 30분 넘게 벌어지면 새 세션. 시간은 첫 경기 ~ 마지막 경기 시작 시각 기준."]]};
+const BACK_HREF = "report.html";
+const ALTS = [{"href":"awards-2026.pptx","label":"PPT 다운로드"},{"href":"awards-people.html","label":"시즌2 어워드"}];
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const MEDAL = ['🥇', '🥈', '🥉'];
+const MCLS = ['g', 's', 'b'];
+
+function footbar(right) {
+  const left = BACK_HREF
+    ? '<a href="' + BACK_HREF + '" class="back">← 매치 리포트</a>' +
+      ALTS.map((a) => '<span class="sep">·</span><a href="' + a.href + '" class="back">' + a.label + '</a>').join('')
+    : '<span>FC ONLINE · 2026 어워즈</span>';
+  return '<div class="footbar">' + left + (right ? '<span class="right">' + esc(right) + '</span>' : '') + '</div>';
+}
+
+const slides = [];
+const add = (nav, html, extra) => slides.push(Object.assign({ nav, html }, extra || {}));
+
+// ---------- 표지 ----------
+add('표지', '<div class="slide cover pitch">' +
+  '<div class="circle"></div>' +
+  '<div class="cover-kicker">FC ONLINE · YEAR-END AWARDS</div>' +
+  '<div class="cover-title">2026<br><span>FC 어워즈</span></div>' +
+  '<div class="cover-rule"></div>' +
+  '<div class="cover-sub">' + esc(D.period) + ' · 다섯 명의 내전 결산</div>' +
+  '<div class="cover-stats">' +
+    '<div><div class="v">' + D.totals.people + '명</div><div class="k">참가자</div></div>' +
+    '<div><div class="v">' + D.totals.customGames.toLocaleString() + '</div><div class="k">내전 경기</div></div>' +
+    '<div><div class="v">' + D.totals.customGoals.toLocaleString() + '</div><div class="k">내전 골</div></div>' +
+    '<div><div class="v">' + D.totals.officialGames.toLocaleString() + '</div><div class="k">공식 경기</div></div>' +
+    '<div><div class="v">' + (D.userAwards.length + D.playerAwards.length + 2) + '개</div><div class="k">시상 부문</div></div>' +
+  '</div>' + footbar('← → 로 넘기기') + '</div>');
+
+function section(title, sub, kicker) {
+  add(title, '<div class="slide section pitch"><div class="circle"></div>' +
+    '<div class="count">' + esc(kicker) + '</div><div class="bar"></div>' +
+    '<h2>' + esc(title) + '</h2><p>' + esc(sub) + '</p>' + footbar() + '</div>');
+}
+
+// ---------- 순위 발표 (5위 → 1위) ----------
+section('최종 순위 발표', '5위부터 거꾸로 갑니다. 기준은 5명끼리 붙은 친선 내전.', 'PART 1 · RANKING');
+
+const RANK_CLS = { 1: 'g', 2: 's', 3: 'b', 4: 'p', 5: 'p' };
+D.ranking.slice().reverse().forEach((r) => {
+  const diff = r.gf - r.ga;
+  const vs = Object.entries(r.vs).map(([k, v]) => {
+    const [w, d, l] = v.split('-').map(Number);
+    const cls = w > l ? 'up' : w < l ? 'down' : 'even';
+    return '<div class="vs ' + cls + '"><span class="vk">vs ' + esc(k) + '</span><span class="vv">' + v + '</span></div>';
+  }).join('');
+  add(r.rank + '위 ' + r.name,
+    '<div class="slide rankslide r' + r.rank + '">' +
+      '<div class="rank-left ' + RANK_CLS[r.rank] + '"><div class="rk-num">' + r.rank + '</div><div class="rk-label">' + (r.rank === 1 ? 'CHAMPION' : 'PLACE') + '</div></div>' +
+      '<div class="rank-right">' +
+        '<div class="rk-name">' + esc(r.name) + '</div>' +
+        '<div class="rk-acct">' + esc(r.accounts) + '</div>' +
+        '<div class="rk-stats">' +
+          '<div><div class="v">' + r.w + '-' + r.d + '-' + r.l + '</div><div class="k">내전 ' + r.games.toLocaleString() + '경기 승-무-패</div></div>' +
+          '<div><div class="v hl">' + r.wp.toFixed(1) + '%</div><div class="k">내전 승률</div></div>' +
+          '<div><div class="v ' + (diff > 0 ? 'pos' : 'neg') + '">' + (diff > 0 ? '+' : '−') + Math.abs(diff).toLocaleString() + '</div><div class="k">득실 (' + r.gf.toLocaleString() + ' / ' + r.ga.toLocaleString() + ')</div></div>' +
+          '<div><div class="v">' + r.bal.toFixed(2) + '</div><div class="k">상대균형 승점</div></div>' +
+          '<div><div class="v">' + r.offWp.toFixed(1) + '%</div><div class="k">공식 승률 (' + r.offG + '경기)</div></div>' +
+        '</div>' +
+        '<div class="vs-row">' + vs + '</div>' +
+        '<ul class="facts">' + r.facts.map((f) => '<li>' + esc(f) + '</li>').join('') + '</ul>' +
+        '<div class="comment"><div class="label">💬 한줄평</div><div class="body">' + esc(r.comment) + '</div></div>' +
+      '</div>' + footbar(r.rank + '위 / 5') + '</div>', { rankCard: r });
+});
+
+// ---------- 1등 / 5등 특별 한줄평 ----------
+function special(c, cls, kicker) {
+  add(kicker, '<div class="slide special ' + cls + '">' +
+    '<div class="sp-kicker">' + esc(kicker) + '</div>' +
+    '<div class="sp-name">' + esc(c.name) + '</div>' +
+    '<div class="sp-head">' + esc(c.headline) + '</div>' +
+    '<blockquote>' + esc(c.body) + '</blockquote>' + footbar(kicker) + '</div>');
+}
+special(D.specialComments.first, 'gold', '🏆 1등 한줄평');
+special(D.specialComments.last, 'red', '🥀 5등 한줄평');
+
+// ---------- 최종 순위 표 ----------
+{
+  const rows = D.ranking.map((r) => {
+    const diff = r.gf - r.ga;
+    return '<tr class="' + (r.rank <= 3 ? 'top m' + MCLS[r.rank - 1] : '') + '">' +
+      '<td class="rank">' + r.rank + '</td><td class="name"><b>' + esc(r.name) + '</b> <span class="muted">' + esc(r.accounts) + '</span></td>' +
+      '<td>' + r.games.toLocaleString() + '</td><td>' + r.w + '</td><td>' + r.d + '</td><td>' + r.l + '</td>' +
+      '<td class="hl"><b>' + r.wp.toFixed(1) + '%</b></td><td>' + r.gf.toLocaleString() + '</td><td>' + r.ga.toLocaleString() + '</td>' +
+      '<td class="' + (diff > 0 ? 'pos' : 'neg') + '">' + (diff > 0 ? '+' : '−') + Math.abs(diff).toLocaleString() + '</td>' +
+      '<td>' + r.bal.toFixed(2) + '</td><td>' + r.offWp.toFixed(1) + '%</td></tr>';
+  }).join('');
+  add('최종 순위표', '<div class="slide">' +
+    '<div class="head"><div><h2>2026 최종 순위</h2><div class="basis">5명끼리의 친선 내전 · 공식 승률은 참고</div></div></div><div class="rule"></div>' +
+    '<table><thead><tr><th>#</th><th class="name">이름 · 계정</th><th>경기</th><th>승</th><th>무</th><th>패</th><th>승률</th><th>득점</th><th>실점</th><th>득실</th><th>균형승점</th><th>공식</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+    '<p class="foot-note">상대균형 승점: 상대 4명 각각에게 얻은 경기당 승점(승3·무1)의 평균. 이 지표로는 최용한이 1위지만, 맞대결 39승 23패와 전체 승률에서 설동민이 앞서 1위로 판정했다.</p>' +
+    footbar('최종 순위') + '</div>');
+}
+
+// ---------- 상대전적 ----------
+{
+  const byName = Object.fromEntries(D.ranking.map((r) => [r.name, r]));
+  const head = '<tr><th></th>' + D.h2hOrder.map((n) => '<th>vs ' + esc(n) + '</th>').join('') + '</tr>';
+  const body = D.h2hOrder.map((a) => '<tr><th class="name">' + esc(a) + '</th>' + D.h2hOrder.map((b) => {
+    if (a === b) return '<td class="self"></td>';
+    const v = byName[a].vs[b];
+    const [w, d, l] = v.split('-').map(Number);
+    const p = w / (w + d + l) * 100;
+    return '<td class="cell ' + (p >= 55 ? 'hi' : p <= 30 ? 'lo' : 'mid') + '">' + v + '<span>' + p.toFixed(1) + '%</span></td>';
+  }).join('') + '</tr>').join('');
+  add('상대전적', '<div class="slide">' +
+    '<div class="head"><div><h2>상대전적표</h2><div class="basis">가로줄 기준 승-무-패 · 초록 승률 55%↑ · 빨강 30%↓</div></div></div><div class="rule"></div>' +
+    '<table class="h2h"><thead>' + head + '</thead><tbody>' + body + '</tbody></table>' +
+    '<p class="foot-note">설동민은 네 명 모두에게 승이 패보다 많은 유일한 사람. 최용한의 유일한 천적이 설동민이다.</p>' +
+    footbar('상대전적') + '</div>');
+}
+
+// ---------- 시상 슬라이드 ----------
+function podiumRow(r, i, player) {
+  const who = player
+    ? '<div class="who">' + esc(r.name) + ' <span class="tag">' + esc(r.season) + '</span></div><div class="owner">' + esc(r.owner) + '</div>'
+    : '<div class="who">' + esc(r.who) + '</div>';
+  return '<div class="prow ' + MCLS[i] + (i === 0 ? ' lead' : '') + '"><span class="medal">' + MEDAL[i] + '</span>' +
+    '<div class="pw">' + who + '</div><div class="detail">' + esc(r.detail) + '</div></div>';
+}
+
+function awardSlide(a, idx, total, part, player) {
+  add(a.title, '<div class="slide">' +
+    '<div class="head"><div><h2>' + a.icon + ' ' + esc(a.title) + '</h2><div class="basis">' + esc(a.basis) + '</div></div>' +
+    '<div class="counter">' + String(idx).padStart(2, '0') + ' / ' + String(total).padStart(2, '0') + '</div></div><div class="rule"></div>' +
+    '<div class="podium' + (a.rows.length === 1 ? ' solo' : '') + '">' + a.rows.map((r, i) => podiumRow(r, i, player)).join('') + '</div>' +
+    '<div class="comment"><div class="label">💬 한줄평</div><div class="body">' + esc(a.comment) + '</div></div>' +
+    footbar(part) + '</div>', { award: a, player });
+}
+
+section('유저 부문', '다섯 명이 직접 쌓은 기록. 승률부터 삽질까지.', 'PART 2 · ' + D.userAwards.length + '개 부문');
+D.userAwards.forEach((a, i) => awardSlide(a, i + 1, D.userAwards.length, '유저 부문', false));
+
+section('선수 부문', '사용한 사람 × 카드 시즌별로 나눠 금·은·동을 시상합니다.', 'PART 3 · ' + (D.playerAwards.length + 2) + '개 부문');
+
+// 발롱도르 TOP 10
+{
+  const rows = D.ballon.map((p, i) => '<tr class="' + (i < 3 ? 'top m' + MCLS[i] : '') + '">' +
+    '<td class="rank">' + (i < 3 ? MEDAL[i] : i + 1) + '</td>' +
+    '<td class="name"><b>' + esc(p.name) + '</b> <span class="tag">' + esc(p.season) + '</span></td>' +
+    '<td>' + esc(p.owner) + '</td><td>' + p.apps + '</td><td>' + p.g + '</td><td>' + p.a + '</td>' +
+    '<td class="hl"><b>' + (p.g + p.a) + '</b></td><td>' + p.rt.toFixed(2) + '</td></tr>').join('');
+  add('발롱도르 TOP 10', '<div class="slide">' +
+    '<div class="head"><div><h2>🏆 발롱도르 TOP 10</h2><div class="basis">공격포인트(골 + 도움) 순 · 동점이면 평점</div></div>' +
+    '<div class="counter">01 / ' + String(D.playerAwards.length + 2).padStart(2, '0') + '</div></div><div class="rule"></div>' +
+    '<table class="ballon"><thead><tr><th>#</th><th class="name">선수 · 시즌</th><th>사용</th><th>출전</th><th>골</th><th>도움</th><th>공격P</th><th>평점</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+    '<div class="comment slim"><div class="label">💬 한줄평</div><div class="body">' + esc(D.ballonComment) + '</div></div>' +
+    footbar('선수 부문') + '</div>', { award: { icon: '🏆', title: '발롱도르 TOP 10', rows: [{ who: D.ballon[0].name }] } });
+}
+D.playerAwards.forEach((a, i) => awardSlide(a, i + 2, D.playerAwards.length + 2, '선수 부문', true));
+
+// 팀별 에이스
+add('팀별 에이스', '<div class="slide">' +
+  '<div class="head"><div><h2>🎖️ 팀별 에이스</h2><div class="basis">각자 팀에서 가장 많이 넣은 카드</div></div>' +
+  '<div class="counter">' + String(D.playerAwards.length + 2).padStart(2, '0') + ' / ' + String(D.playerAwards.length + 2).padStart(2, '0') + '</div></div><div class="rule"></div>' +
+  '<div class="aces">' + D.aces.map((x) => '<div class="ace"><div class="owner">' + esc(x.owner) + '</div>' +
+    '<div class="who">' + esc(x.name) + ' <span class="tag">' + esc(x.season) + '</span></div><div class="detail">' + esc(x.detail) + '</div></div>').join('') + '</div>' +
+  '<div class="comment"><div class="label">💬 한줄평</div><div class="body">' + esc(D.acesComment) + '</div></div>' +
+  footbar('선수 부문') + '</div>', { award: { icon: '🎖️', title: '팀별 에이스', rows: [{ who: '5명' }] } });
+
+// 같은 선수, 다른 카드
+D.samePlayer.forEach((groups, gi) => {
+  const rows = groups.map((g) => g.rows.map((r, i) => '<tr' + (i === 0 ? ' class="grp"' : '') + '>' +
+    (i === 0 ? '<td class="name" rowspan="' + g.rows.length + '"><b>' + esc(g.name) + '</b></td>' : '') +
+    '<td><span class="tag">' + esc(r.season) + '</span></td><td>' + esc(r.owner) + '</td><td>' + r.apps + '</td><td>' + r.g + '</td><td>' + r.a + '</td><td>' + r.rt.toFixed(2) + '</td>' +
+    '<td class="note">' + esc(r.note) + '</td></tr>').join('')).join('');
+  add('같은 선수, 다른 카드 ' + (gi + 1), '<div class="slide">' +
+    '<div class="head"><div><h2>같은 선수, 다른 카드 ' + (gi + 1) + '/' + D.samePlayer.length + '</h2><div class="basis">주인과 카드 시즌이 다르면 따로 집계</div></div></div><div class="rule"></div>' +
+    '<table class="same"><thead><tr><th class="name">선수</th><th>시즌</th><th>사용</th><th>출전</th><th>골</th><th>도움</th><th>평점</th><th class="note">한줄평</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+    footbar('선수 부문') + '</div>');
+});
+
+// 마무리
+add('집계 기준', '<div class="slide">' +
+  '<div class="head"><div><h2>집계 기준</h2></div></div><div class="rule"></div>' +
+  '<dl class="notes">' + D.notes.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd>').join('') + '</dl>' +
+  '<div class="outro">2027 시즌에 다시 만나요 ⚽</div>' +
+  footbar('끝') + '</div>');
+
+// ---------------- 렌더 & 조작 ----------------
+const deck = document.getElementById('deck');
+deck.innerHTML = slides.map((s) => s.html).join('');
+const els = [...deck.querySelectorAll('.slide')];
+let cur = 0;
+function show(i) {
+  cur = Math.max(0, Math.min(slides.length - 1, i));
+  els.forEach((el, n) => el.classList.toggle('active', n === cur));
+  document.getElementById('progress').style.width = ((cur + 1) / slides.length * 100) + '%';
+  history.replaceState(null, '', cur === 0 ? location.pathname + location.search : '#' + (cur + 1));
+}
+
+const ov = document.getElementById('overview');
+ov.innerHTML = '<h3>전체 슬라이드 ' + slides.length + '장</h3><div class="hint">누르면 이동 · O 또는 Esc로 닫기</div><div class="grid">' +
+  slides.map((s, i) => '<div class="card" data-i="' + i + '"><div class="t">' + (i + 1) + '. ' +
+    (s.award ? s.award.icon + ' ' + esc(s.award.title) : esc(s.nav)) + '</div>' +
+    (s.award ? '<div class="w">🥇 ' + esc(s.award.rows[0].who || s.award.rows[0].name) + '</div>' : '') + '</div>').join('') + '</div>';
+ov.addEventListener('click', (e) => {
+  const c = e.target.closest('.card');
+  if (c) { show(Number(c.dataset.i)); ov.classList.remove('open'); }
+  else if (e.target === ov) ov.classList.remove('open');
+});
+document.getElementById('ovbtn').addEventListener('click', (e) => { e.stopPropagation(); ov.classList.toggle('open'); });
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { show(cur + 1); e.preventDefault(); }
+  else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { show(cur - 1); e.preventDefault(); }
+  else if (e.key === 'Home') show(0);
+  else if (e.key === 'End') show(slides.length - 1);
+  else if (e.key === 'o' || e.key === 'O') ov.classList.toggle('open');
+  else if (e.key === 'Escape') ov.classList.remove('open');
+  else if (e.key === 'f' || e.key === 'F') {
+    if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {});
+  }
+});
+document.getElementById('stage').addEventListener('click', (e) => {
+  if (e.target.closest('a')) return;
+  show(e.clientX < window.innerWidth / 3 ? cur - 1 : cur + 1);
+});
+let tx = null;
+document.addEventListener('touchstart', (e) => { tx = e.touches[0].clientX; }, { passive: true });
+document.addEventListener('touchend', (e) => {
+  if (tx === null) return;
+  const dx = e.changedTouches[0].clientX - tx;
+  if (Math.abs(dx) > 45) show(cur + (dx < 0 ? 1 : -1));
+  tx = null;
+}, { passive: true });
+setTimeout(() => document.getElementById('help').classList.add('gone'), 4000);
+show(location.hash ? Number(location.hash.slice(1)) - 1 || 0 : 0);
+
+</script>
+</body>
+</html>
